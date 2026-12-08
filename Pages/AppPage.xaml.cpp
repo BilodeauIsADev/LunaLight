@@ -536,8 +536,14 @@ void AppPage::OnDashboardBringIntoView(UIElement^ sender, BringIntoViewRequested
 		DashboardScroll->ChangeView(nullptr, ref new Platform::Box<double>(0.0), nullptr, !OrbitMotion::Enabled());
 		return;
 	}
-	args->VerticalAlignmentRatio = 0.5;
-	args->AnimationDesired = OrbitMotion::Enabled();
+	auto target = args->TargetElement;
+	if (target == nullptr) return;
+	args->Handled = true;
+	const auto rect = args->TargetRect;
+	const auto top = target->TransformToVisual(DashboardPanel)->TransformPoint(Point(rect.X, rect.Y));
+	double offset = top.Y + rect.Height / 2 - DashboardScroll->ViewportHeight / 2;
+	offset = (std::max)(0.0, (std::min)(DashboardScroll->ScrollableHeight, offset));
+	DashboardScroll->ChangeView(nullptr, ref new Platform::Box<double>(offset), nullptr, !OrbitMotion::Enabled());
 }
 
 // LT and RT page through All games two rows at a time; RT from above enters it
