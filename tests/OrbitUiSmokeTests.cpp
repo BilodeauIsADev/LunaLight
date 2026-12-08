@@ -194,22 +194,27 @@ void BuildSteps() {
 	Action(L"Open Library from picker", BrowseLibrary);
 	Page<AppPage>(L"Library loaded");
 	Action(L"Library clock", CheckClock);
-	steps.push_back({ L"Game list populated", []() { return Named<GridView>("HostsGrid")->Items->Size > 0; } });
-	steps.push_back({ L"Hero artwork or empty background presented", []() {
-		auto page = safe_cast<AppPage^>(frame->Content);
-		if (page->SelectedApp == nullptr || page->SelectedApp->BackgroundPath == nullptr)
-			return Named<Grid>("HeroArtLayers")->Children->Size == 0;
-		for (UIElement^ child : Named<Grid>("HeroArtLayers")->Children) if (child->Opacity > 0) return true;
+	steps.push_back({ L"Game list populated", []() { return Named<ItemsControl>("AllGamesList")->Items->Size > 0; } });
+	steps.push_back({ L"Featured game shown", []() {
+		return Named<Grid>("FeaturedRow")->Visibility == Visibility::Visible && Named<Button>("FeaturedTile")->Tag != nullptr;
+	} });
+	steps.push_back({ L"Ambient artwork presented or absent", []() {
+		// Settled once nothing is still decoding: no art, or art faded in
+		auto layers = Named<Grid>("AmbientLayers")->Children;
+		if (layers->Size == 0) return true;
+		for (UIElement^ child : layers) if (child->Opacity > 0) return true;
 		return false;
 	} });
 	Action(L"Browse artwork rapidly", []() {
-		auto shelf = Named<GridView>("HostsGrid");
-		for (unsigned int i = 0; i < shelf->Items->Size && i < 8; ++i) {
-			auto item = shelf->Items->GetAt(i);
-			shelf->ScrollIntoView(item);
-			shelf->UpdateLayout();
-			auto container = dynamic_cast<GridViewItem^>(shelf->ContainerFromItem(item));
-			if (container != nullptr) container->Focus(FocusState::Keyboard);
+		auto list = Named<ItemsControl>("AllGamesList");
+		list->UpdateLayout();
+		for (unsigned int i = 0; i < list->Items->Size && i < 8; ++i) {
+			auto container = list->ContainerFromIndex(static_cast<int>(i));
+			// The tile is the first child of the captioned template's panel
+			auto panel = container != nullptr && VisualTreeHelper::GetChildrenCount(container) > 0
+				? dynamic_cast<Panel^>(VisualTreeHelper::GetChild(container, 0)) : nullptr;
+			auto tile = panel != nullptr && panel->Children->Size > 0 ? dynamic_cast<Button^>(panel->Children->GetAt(0)) : nullptr;
+			if (tile != nullptr) tile->Focus(FocusState::Keyboard);
 		}
 	});
 	Menu();

@@ -400,6 +400,9 @@
     <ClCompile Include="Converters\BoolToTextConverter.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Converters\ArtworkConverters.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Common\DirectXHelper.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -538,6 +541,12 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Converters\BoolToTextConverter.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Converters\ArtworkConverters.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Common\OrbitBattery.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="State\GamepadState.h">

@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lunalight Library Dashboard</title>
+<!-- Design mock for the Library dashboard only. Hosts and the in-stream UI are unchanged.
+     Artwork is hot-linked from Steam's public CDN to stand in for the SteamGridDB hero,
+     logo and square art the app already downloads. Not for redistribution. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #fff;
+    --ink-2: rgba(255,255,255,0.72);
+    --ink-3: rgba(255,255,255,0.5);
+    --surface: rgba(255,255,255,0.10);
+    --surface-2: rgba(255,255,255,0.16);
+    --running: #4ade80;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --focus-ring: 0 0 0 6px #fff, 0 0 60px 6px rgba(255,255,255,0.28), 0 30px 60px rgba(0,0,0,0.55);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; overflow: hidden; }
+  #viewport { position: relative; margin: 0 auto; overflow: hidden; }
+  body { font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif; color: var(--ink); }
+
+  /* 1920x1080 TV canvas scaled to the window */
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden;
+           transform-origin: 0 0; background: #0b0a10; }
+
+  /* Ambient art: blurred hero of the focused game */
+  .ambient { position: absolute; inset: -80px; background-size: cover; background-position: center;
+             filter: blur(70px) saturate(0.9) brightness(0.38); opacity: 0; transition: opacity 600ms var(--ease); }
+  .ambient.on { opacity: 1; }
+  .shade { position: absolute; inset: 0;
+           background: radial-gradient(ellipse 80% 70% at 30% 30%, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 100%),
+                       linear-gradient(0deg, rgba(5,5,9,0.85) 0%, rgba(5,5,9,0) 35%); }
+
+  /* Scrolling content */
+  #content { position: absolute; inset: 0; transition: transform 420ms var(--ease); }
+  .tile { position: absolute; border-radius: 26px; overflow: hidden; background: #1a1822 center / cover no-repeat;
+          transition: transform 200ms var(--ease), box-shadow 200ms var(--ease); outline: none; cursor: pointer; }
+  .tile.focused { transform: scale(1.04); box-shadow: var(--focus-ring); z-index: 2; }
+  .tile .scrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0) 58%); }
+  .tile .logo { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); max-width: 78%; max-height: 42%;
+                object-fit: contain; filter: drop-shadow(0 4px 16px rgba(0,0,0,0.75)); }
+  .tile .fallback { position: absolute; left: 20px; right: 20px; bottom: 22px; font-size: 28px; font-weight: 700; text-align: center; }
+  .caption { position: absolute; font-size: 24px; font-weight: 600; white-space: nowrap; opacity: 0;
+             transform: translateY(-6px); transition: opacity 200ms var(--ease), transform 200ms var(--ease); }
+  .caption span { display: block; font-size: 20px; font-weight: 500; color: var(--ink-2); margin-top: 2px; }
+  .caption.on { opacity: 1; transform: none; }
+
+  .hero .logo { left: 48px; bottom: 112px; transform: none; max-width: 560px; max-height: 210px; object-position: left bottom; }
+  .hero .meta { position: absolute; left: 48px; bottom: 44px; display: flex; align-items: center; gap: 18px; font-size: 26px; font-weight: 600; }
+  .badge { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px;
+           background: rgba(74,222,128,0.18); color: #bbf7d0; font-size: 20px; font-weight: 800; letter-spacing: 0.08em; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--running); box-shadow: 0 0 12px var(--running); }
+
+  .section-label { position: absolute; left: 96px; font-size: 30px; font-weight: 700; }
+  .section-label small { font-size: 22px; font-weight: 500; color: var(--ink-3); margin-left: 16px; }
+
+  /* Fixed chrome */
+  .topfade { position: absolute; left: 0; right: 0; top: 0; height: 150px; pointer-events: none;
+             background: linear-gradient(180deg, rgba(6,6,10,0.85) 0%, rgba(6,6,10,0) 100%); }
+  header { position: absolute; top: 50px; left: 96px; right: 96px; height: 64px; display: flex; align-items: center; justify-content: flex-end; }
+  .tabs { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; }
+  .bumper { font-size: 16px; font-weight: 800; padding: 6px 10px; border-radius: 8px; background: var(--surface-2); }
+  .tab { font-size: 24px; font-weight: 600; padding: 12px 28px; border-radius: 999px; color: var(--ink-2); }
+  .tab.on { background: #fff; color: #111; font-weight: 700; }
+  .status { display: flex; align-items: center; gap: 32px; font-size: 26px; }
+  .status .clock { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  footer { position: absolute; left: 0; right: 0; bottom: 0; height: 130px; padding: 0 96px 46px; display: flex; align-items: flex-end;
+           justify-content: space-between; pointer-events: none;
+           background: linear-gradient(0deg, rgba(6,6,10,0.95) 0%, rgba(6,6,10,0.75) 45%, rgba(6,6,10,0) 100%); }
+  .count { font-size: 22px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .prompts { display: flex; gap: 32px; font-size: 22px; font-weight: 600; }
+  .prompt { display: flex; align-items: center; gap: 10px; }
+  .glyph { min-width: 34px; height: 34px; padding: 0 9px; border-radius: 17px; background: #111;
+           box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35); font-size: 17px; font-weight: 800; display: grid; place-items: center; }
+  .g-a { color: #6ad04f; } .g-b { color: #ef5350; } .g-x { color: #4f9cf0; } .g-y { color: #f5c02c; }
+  .g-wide { font-size: 13px; letter-spacing: 0.04em; color: #fff; }
+
+  .toast { position: absolute; left: 50%; top: 140px; transform: translate(-50%, -20px); padding: 18px 30px; border-radius: 18px;
+           background: rgba(20,18,28,0.95); font-size: 24px; font-weight: 600; opacity: 0; transition: all 260ms var(--ease); pointer-events: none; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+
+  @media (prefers-reduced-motion: reduce) {
+    #content, .tile, .ambient, .caption, .toast { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div id="viewport">
+<div id="stage" role="application" aria-label="Lunalight library dashboard mock">
+  <div class="ambient" id="ambA"></div>
+  <div class="ambient" id="ambB"></div>
+  <div class="shade"></div>
+
+  <div id="content"></div>
+
+  <div class="topfade"></div>
+  <header>
+    <nav class="tabs" aria-label="Sections">
+      <span class="bumper">LB</span>
+      <span class="tab">Hosts</span>
+      <span class="tab on">Library</span>
+      <span class="tab">Settings</span>
+      <span class="bumper">RB</span>
+    </nav>
+    <div class="status">
+      <span style="display:flex;align-items:center;gap:12px"><span class="dot"></span>ATLAS</span>
+      <svg width="44" height="24" viewBox="0 0 44 24" role="img" aria-label="Controller battery high"><rect x="1" y="3" width="36" height="18" rx="4" fill="none" stroke="#fff" stroke-width="2"/><rect x="39" y="8" width="4" height="8" rx="1" fill="#fff"/><rect x="5" y="7" width="8" height="10" rx="1" fill="#fff"/><rect x="15" y="7" width="8" height="10" rx="1" fill="#fff"/><rect x="25" y="7" width="8" height="10" rx="1" fill="#fff"/></svg>
+      <span class="clock" id="clock">9:41</span>
+    </div>
+  </header>
+
+  <footer>
+    <span class="count" id="count"></span>
+    <div class="prompts" id="prompts"></div>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+</div>
+</div>
+
+<script>
+(() => {
+  const art = id => ({
+    hero: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_hero.jpg`,
+    logo: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/logo.png`,
+  });
+
+  // A plausible Sunshine library on the PC "ATLAS". Most recent first.
+  const G = {
+    cp:  { name: "Cyberpunk 2077",          id: 1091500, last: "1 h 12 min this session", hours: 41, running: true },
+    er:  { name: "Elden Ring",               id: 1245620, last: "Yesterday",   hours: 118 },
+    bg3: { name: "Baldur's Gate 3",          id: 1086940, last: "2 days ago",  hours: 96 },
+    fh5: { name: "Forza Horizon 5",          id: 1551360, last: "3 days ago",  hours: 27 },
+    rdr: { name: "Red Dead Redemption 2",    id: 1174180, last: "Last week",   hours: 64 },
+    h2:  { name: "Hades II",                 id: 1145350, last: "Last week",   hours: 22 },
+    bmw: { name: "Black Myth: Wukong",       id: 2358720, last: "2 weeks ago", hours: 31 },
+    hd2: { name: "Helldivers 2",             id: 553850,  last: "2 weeks ago", hours: 48 },
+    gow: { name: "God of War",               id: 1593500, last: "Last month",  hours: 25 },
+    hk:  { name: "Hollow Knight",            id: 367520,  last: "2 months ago", hours: 39 },
+    re4: { name: "Resident Evil 4",          id: 2050650, last: "2 months ago", hours: 18 },
+    sot: { name: "Sea of Thieves",           id: 1172620, last: "3 months ago", hours: 12 },
+    sdv: { name: "Stardew Valley",           id: 413150,  last: "4 months ago", hours: 150 },
+    sf:  { name: "Starfield",                id: 1716740, last: "6 months ago", hours: 20 },
+  };
+  for (const g of Object.values(G)) Object.assign(g, art(g.id));
+
+  const content = document.getElementById("content");
+  const focusables = [];
+
+  function tile({ game, x, y, w, h, kind = "square", scroll, caption = true }) {
+    const el = document.createElement("div");
+    el.className = `tile ${kind}`;
+    Object.assign(el.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+    el.style.backgroundImage = `url("${game.hero}")`;
+    el.innerHTML = `<div class="scrim"></div>`;
+    const logo = new Image();
+    logo.className = "logo";
+    logo.alt = game.name;
+    logo.src = game.logo;
+    logo.onerror = () => { logo.remove(); el.insertAdjacentHTML("beforeend", `<div class="fallback">${game.name}</div>`); };
+    el.appendChild(logo);
+    if (kind === "hero") {
+      el.insertAdjacentHTML("beforeend",
+        `<div class="meta">${game.running ? `<span class="badge"><span class="dot"></span>RUNNING</span>` : ""}<span>${game.last} · ${game.hours} h played</span></div>`);
+    }
+    content.appendChild(el);
+    let cap = null;
+    if (caption && kind !== "hero") {
+      cap = document.createElement("div");
+      cap.className = "caption";
+      cap.style.left = x + "px";
+      cap.style.top = (y + h + 18) + "px";
+      cap.style.maxWidth = Math.max(w, 360) + "px";
+      cap.innerHTML = `${game.name}<span>${game.last}</span>`;
+      content.appendChild(cap);
+    }
+    focusables.push({ el, cap, game, scroll, kind });
+    return el;
+  }
+
+  function label(text, small, y) {
+    const el = document.createElement("div");
+    el.className = "section-label";
+    el.style.top = y + "px";
+    el.innerHTML = `${text}${small ? `<small>${small}</small>` : ""}`;
+    content.appendChild(el);
+  }
+
+  // Row 0: continue tile beside a 2x2 of the next most recent games
+  tile({ game: G.cp, x: 96, y: 160, w: 1040, h: 585, kind: "hero", scroll: 0 });
+  [G.er, G.bg3, G.fh5, G.rdr].forEach((g, i) =>
+    tile({ game: g, x: 1160 + (i % 2) * 344, y: 160 + Math.floor(i / 2) * 305, w: 320, h: 280, scroll: 0, caption: false }));
+
+  // Row 1: recently played
+  label("Recently played", null, 790);
+  [G.h2, G.bmw, G.hd2, G.gow, G.hk, G.re4].forEach((g, i) =>
+    tile({ game: g, x: 96 + i * 284, y: 846, w: 260, h: 260, scroll: -440 }));
+
+  // Rows 2+: all games A–Z
+  label("All games", "A–Z · View to jump to a letter", 1200);
+  const az = Object.values(G).sort((a, b) => a.name.localeCompare(b.name));
+  az.forEach((g, i) => {
+    const r = Math.floor(i / 6), c = i % 6;
+    tile({ game: g, x: 96 + c * 284, y: 1256 + r * 360, w: 260, h: 260, scroll: -1040 - r * 360 });
+  });
+
+  // ----- Focus, scroll, ambient art -----
+  let cur = 0, ambFlip = false, lastHero = null;
+  const ambA = document.getElementById("ambA"), ambB = document.getElementById("ambB");
+
+  function setAmbient(url) {
+    if (!url || url === lastHero) return;
+    lastHero = url;
+    const [show, hide] = ambFlip ? [ambA, ambB] : [ambB, ambA];
+    ambFlip = !ambFlip;
+    show.style.backgroundImage = `url("${url}")`;
+    show.classList.add("on");
+    hide.classList.remove("on");
+  }
+
+  function prompts(f) {
+    const p = [];
+    p.push(["A", "g-a", f.game.running ? "Resume" : "Play"]);
+    if (f.game.running) p.push(["X", "g-x", "Close app"]);
+    p.push(["Y", "g-y", "Stream settings"]);
+    p.push(["VIEW", "g-wide", "Jump to letter"]);
+    document.getElementById("prompts").innerHTML = p.map(([k, cls, t]) =>
+      `<span class="prompt"><span class="glyph ${cls}">${k}</span>${t}</span>`).join("");
+    document.getElementById("count").textContent = f.scroll <= -1040
+      ? `${az.indexOf(f.game) + 1} of ${az.length}`
+      : "";
+  }
+
+  function focus(i) {
+    const prev = focusables[cur];
+    prev.el.classList.remove("focused");
+    if (prev.cap) prev.cap.classList.remove("on");
+    cur = i;
+    const f = focusables[cur];
+    f.el.classList.add("focused");
+    if (f.cap) f.cap.classList.add("on");
+    content.style.transform = `translateY(${f.scroll}px)`;
+    setAmbient(f.game.hero);
+    prompts(f);
+  }
+
+  function rect(f) {
+    const s = f.el.style;
+    const x = parseFloat(s.left), y = parseFloat(s.top), w = parseFloat(s.width), h = parseFloat(s.height);
+    return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 };
+  }
+
+  // Spatial navigation: nearest tile in the pressed direction, preferring the same row/column.
+  function move(dx, dy) {
+    const a = rect(focusables[cur]);
+    let best = -1, bestScore = Infinity;
+    focusables.forEach((f, i) => {
+      if (i === cur) return;
+      const b = rect(f);
+      const along = dx ? (b.cx - a.cx) * dx : (b.cy - a.cy) * dy;
+      if (along <= 4) return;
+      const overlap = dx
+        ? Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)
+        : Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      const across = dx ? Math.abs(b.cy - a.cy) : Math.abs(b.cx - a.cx);
+      const score = along + across * (overlap > 0 ? 0.3 : 2.5);
+      if (score < bestScore) { bestScore = score; best = i; }
+    });
+    if (best >= 0) focus(best);
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("on"), 1600);
+  }
+
+  function press(btn) {
+    const f = focusables[cur];
+    switch (btn) {
+      case "A": toast(`${f.game.running ? "Resuming" : "Starting"} ${f.game.name}…`); break;
+      case "X": if (f.game.running) toast(`Close ${f.game.name}?`); break;
+      case "Y": toast(`Stream settings for ${f.game.name}`); break;
+      case "B": focus(0); break;
+      case "LB": toast("Hosts (unchanged)"); break;
+      case "RB": toast("Settings (unchanged)"); break;
+      case "LT": move(0, -1); move(0, -1); break;
+      case "RT": move(0, 1); move(0, 1); break;
+      case "VIEW": toast("Jump to letter"); break;
+    }
+  }
+
+  // Keyboard
+  const keys = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const keyBtn = { Enter: "A", " ": "A", Escape: "B", Backspace: "B", x: "X", y: "Y", q: "LB", e: "RB", PageUp: "LT", PageDown: "RT", v: "VIEW" };
+  // Keys: arrows move, Enter = A, Esc = B, X / Y, Q / E = LB / RB, PgUp / PgDn = LT / RT, V = View
+  addEventListener("keydown", e => {
+    if (keys[e.key]) { e.preventDefault(); move(...keys[e.key]); }
+    else if (keyBtn[e.key]) { e.preventDefault(); press(keyBtn[e.key]); }
+  });
+  content.addEventListener("click", e => {
+    const i = focusables.findIndex(f => f.el.contains(e.target));
+    if (i >= 0) { if (i === cur) press("A"); else focus(i); }
+  });
+
+  // Gamepad (standard mapping) with key-repeat on the d-pad and left stick
+  const padMap = { 0: "A", 1: "B", 2: "X", 3: "Y", 4: "LB", 5: "RB", 6: "LT", 7: "RT", 8: "VIEW" };
+  const dirMap = { 12: [0, -1], 13: [0, 1], 14: [-1, 0], 15: [1, 0] };
+  const held = {};
+  function poll(t) {
+    for (const pad of navigator.getGamepads ? navigator.getGamepads() : []) {
+      if (!pad) continue;
+      for (const [b, name] of Object.entries(padMap)) {
+        const down = pad.buttons[b] && pad.buttons[b].pressed;
+        if (down && !held[b]) press(name);
+        held[b] = down;
+      }
+      const ax = pad.axes[0] || 0, ay = pad.axes[1] || 0;
+      const dirs = Object.entries(dirMap).map(([b, d]) => [b, d, pad.buttons[b] && pad.buttons[b].pressed]);
+      dirs.push(["sx", [Math.sign(ax), 0], Math.abs(ax) > 0.6 && Math.abs(ax) > Math.abs(ay)]);
+      dirs.push(["sy", [0, Math.sign(ay)], Math.abs(ay) > 0.6 && Math.abs(ay) >= Math.abs(ax)]);
+      for (const [b, d, down] of dirs) {
+        if (down) {
+          if (!held[b]) { move(...d); held[b] = t + 380; }
+          else if (t > held[b]) { move(...d); held[b] = t + 110; }
+        } else held[b] = 0;
+      }
+    }
+    requestAnimationFrame(poll);
+  }
+  requestAnimationFrame(poll);
+
+  // Fit the 1920x1080 stage to the window
+  const stage = document.getElementById("stage"), viewport = document.getElementById("viewport");
+  function fit() {
+    const s = Math.min(innerWidth / 1920, (innerHeight || innerWidth * 9 / 16) / 1080);
+    viewport.style.width = 1920 * s + "px";
+    viewport.style.height = 1080 * s + "px";
+    viewport.style.marginTop = Math.max(0, (innerHeight - 1080 * s) / 2) + "px";
+    stage.style.transform = `scale(${s})`;
+  }
+  addEventListener("resize", fit);
+  fit();
+
+  function tick() {
+    document.getElementById("clock").textContent =
+      new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/i, "");
+  }
+  tick(); setInterval(tick, 15000);
+
+  focus(0);
+})();
+</script>
+</body>
+</html>

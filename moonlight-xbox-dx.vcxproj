@@ -467,6 +467,8 @@
     <ClInclude Include="Common\imconfig.moonlight.h" />
     <ClInclude Include="Common\TextConsole.h" />
     <ClInclude Include="Converters\BoolToTextConverter.h" />
+    <ClInclude Include="Converters\ArtworkConverters.h" />
+    <ClInclude Include="Common\OrbitBattery.h" />
     <ClInclude Include="MoonlightWelcome.xaml.h">
       <DependentUpon>MoonlightWelcome.xaml</DependentUpon>
     </ClInclude>
@@ -542,6 +544,7 @@
     <ClCompile Include="Common\DirectXHelper.cpp" />
     <ClCompile Include="Common\TextConsole.cpp" />
     <ClCompile Include="Converters\BoolToTextConverter.cpp" />
+    <ClCompile Include="Converters\ArtworkConverters.cpp" />
     <ClCompile Include="Keyboard\kbda1.cpp" />
     <ClCompile Include="Keyboard\kbda2.cpp" />
     <ClCompile Include="Keyboard\kbda3.cpp" />

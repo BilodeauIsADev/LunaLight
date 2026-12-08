@@ -551,6 +551,83 @@
                 </Setter>
             </Style>
 
+            <!-- Library dashboard tile: artwork clipped to rounded corners, with a white ring,
+                 a soft glow and a small lift when focused. Size is set where it is used. -->
+            <Style x:Key="OrbitGameTileStyle" TargetType="Button">
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="{StaticResource OrbitSurfaceBrush}" />
+                <Setter Property="Foreground" Value="{StaticResource OrbitTextBrush}" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="UseSystemFocusVisuals" Value="False" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid RenderTransformOrigin="0.5,0.5" local:OrbitMotion.Kind="Card" VisualStateManager.CustomVisualStateManager="{StaticResource OrbitVisualStateManager}">
+                                <Grid.RenderTransform>
+                                    <CompositeTransform x:Name="LiftTransform" />
+                                </Grid.RenderTransform>
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualStateGroup.Transitions>
+                                            <VisualTransition GeneratedDuration="0:0:0.120">
+                                                <VisualTransition.GeneratedEasingFunction><CubicEase EasingMode="EaseOut" /></VisualTransition.GeneratedEasingFunction>
+                                            </VisualTransition>
+                                            <VisualTransition To="Pressed" GeneratedDuration="0:0:0.080">
+                                                <VisualTransition.GeneratedEasingFunction><CubicEase EasingMode="EaseOut" /></VisualTransition.GeneratedEasingFunction>
+                                            </VisualTransition>
+                                        </VisualStateGroup.Transitions>
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver" />
+                                        <VisualState x:Name="Pressed">
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Surface" Storyboard.TargetProperty="Opacity" To="0.8" Duration="0" />
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Surface" Storyboard.TargetProperty="Opacity" To="0.4" Duration="0" />
+                                            </Storyboard>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="FocusStates">
+                                        <VisualStateGroup.Transitions>
+                                            <VisualTransition GeneratedDuration="0:0:0.120">
+                                                <VisualTransition.GeneratedEasingFunction><CubicEase EasingMode="EaseOut" /></VisualTransition.GeneratedEasingFunction>
+                                            </VisualTransition>
+                                            <VisualTransition To="Focused" GeneratedDuration="0:0:0.150">
+                                                <VisualTransition.GeneratedEasingFunction><CubicEase EasingMode="EaseOut" /></VisualTransition.GeneratedEasingFunction>
+                                            </VisualTransition>
+                                        </VisualStateGroup.Transitions>
+                                        <VisualState x:Name="Focused">
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
+                                                <DoubleAnimation Storyboard.TargetName="Glow" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
+                                                <DoubleAnimation Storyboard.TargetName="LiftTransform" Storyboard.TargetProperty="ScaleX" To="1.04" Duration="0" />
+                                                <DoubleAnimation Storyboard.TargetName="LiftTransform" Storyboard.TargetProperty="ScaleY" To="1.04" Duration="0" />
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="Unfocused" />
+                                        <VisualState x:Name="PointerFocused" />
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Border x:Name="Glow" Margin="-9" CornerRadius="19" BorderThickness="5" BorderBrush="#40FFFFFF" Opacity="0" IsHitTestVisible="False" />
+                                <Grid x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                                    <ContentPresenter
+                                        Content="{TemplateBinding Content}"
+                                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                                        Padding="{TemplateBinding Padding}"
+                                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                        VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                </Grid>
+                                <Border x:Name="Ring" Margin="-4" CornerRadius="15" BorderThickness="3" BorderBrush="{StaticResource OrbitFocusBrush}" Opacity="0" IsHitTestVisible="False" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!-- PC picker: round white focus ring around the artwork, and a small lift -->
             <Style x:Key="OrbitHostItemStyle" TargetType="GridViewItem">
                 <Setter Property="Margin" Value="0,0,14,0" />

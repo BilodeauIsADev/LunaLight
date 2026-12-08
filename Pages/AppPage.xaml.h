@@ -7,13 +7,16 @@
 
 #include "Pages\AppPage.g.h"
 #include "State\MoonlightApp.h"
+#include "Converters\ArtworkConverters.h"
+#include "Converters\BoolToTextConverter.h"
 #include "Common/OrbitArtworkRequest.h"
 #include <atomic>
 
 namespace moonlight_xbox_dx
 {
 	/// <summary>
-	/// An empty page that can be used on its own or navigated to within a Frame.
+	/// The Library dashboard: the running or most recent game large, the next four beside
+	/// it, recently played below, then every game on the PC A-Z.
 	/// </summary>
 	[Windows::Foundation::Metadata::WebHostHidden]
 	public ref class AppPage sealed : Windows::UI::Xaml::Data::INotifyPropertyChanged
@@ -23,29 +26,44 @@ namespace moonlight_xbox_dx
 		MoonlightHost^ host;
 		MoonlightApp^ currentApp;
 		MoonlightApp^ selectedApp;
+		MoonlightApp^ featuredApp;
+		Platform::Collections::Vector<MoonlightApp^>^ m_sideApps;
+		Platform::Collections::Vector<MoonlightApp^>^ m_recentApps;
+		Platform::Collections::Vector<MoonlightApp^>^ m_allApps;
 		OrbitArtworkRequest m_artworkRequest;
-		OrbitArtworkRequest m_logoRequest;
 		Windows::UI::Xaml::Controls::Image^ m_pendingArtwork;
-		Windows::UI::Xaml::Controls::Image^ m_pendingLogo;
 		Windows::UI::Xaml::DispatcherTimer^ m_artworkLoadTimer;
+		Windows::UI::Xaml::DispatcherTimer^ m_batteryTimer;
 		Windows::Foundation::EventRegistrationToken m_selectedAppChangedToken{};
+		Windows::Foundation::EventRegistrationToken m_featuredAppChangedToken{};
+		Windows::Foundation::EventRegistrationToken m_bringIntoViewToken{};
+		// The tile focus last landed on, so Down from the tabs returns to it
+		Platform::WeakReference m_lastTile;
 		bool m_heroActive = false;
+		bool m_rebuildPending = false;
 		// Selection to restore after the app list is rebuilt
 		int m_restoreAppId = -1;
 		bool m_restoreShelfFocus = false;
-		// The background request in flight is the square cover standing in for missing wide art
-		bool m_artworkIsCover = false;
 		void OnSelectedAppChanged(MoonlightApp^ previous);
 		void OnSelectedAppPropertyChanged(Platform::Object^ sender, Windows::UI::Xaml::Data::PropertyChangedEventArgs^ e);
-		void UpdateHeroArtwork();
-		void LoadHeroImage(Platform::String^ path, bool logo);
-		void ClearPendingArtwork(bool logo);
-		Windows::UI::Xaml::UIElement^ HeroLayerFor(Windows::UI::Xaml::Controls::Image^ image, bool logo);
-		void MoveLetterFocus(int delta);
-		void PresentHeroArtwork(Windows::UI::Xaml::Media::ImageSource^ source, uint64_t request, bool logo);
-		void HeroArtworkFailed(uint64_t request, bool logo);
-		void ShowAmbientArt(Windows::UI::Xaml::Media::Imaging::BitmapImage^ banner);
+		void OnFeaturedAppPropertyChanged(Platform::Object^ sender, Windows::UI::Xaml::Data::PropertyChangedEventArgs^ e);
+		void SetFeaturedApp(MoonlightApp^ app);
+		void ScheduleRebuild();
+		void RebuildDashboard();
+		Windows::UI::Xaml::Controls::Button^ TileFor(MoonlightApp^ app);
+		Windows::UI::Xaml::Controls::Button^ TileIn(Windows::UI::Xaml::Controls::ItemsControl^ list, MoonlightApp^ app);
+		bool FocusTile(MoonlightApp^ app);
+		void OnDashboardBringIntoView(Windows::UI::Xaml::UIElement^ sender, Windows::UI::Xaml::BringIntoViewRequestedEventArgs^ args);
+		bool HandlePageTriggers(Windows::UI::Xaml::Input::KeyRoutedEventArgs^ e);
+		void UpdateAmbientArt();
+		void LoadAmbientArt(Platform::String^ path);
+		void ClearPendingArtwork();
+		void PresentAmbientArt(Windows::UI::Xaml::Media::ImageSource^ source, uint64_t request);
+		void AmbientArtFailed(uint64_t request);
+		void ClearAmbientArt();
 		void StopHeroMotion();
+		void UpdateBattery();
+		void MoveLetterFocus(int delta);
 		Windows::Foundation::EventRegistrationToken m_appsChangedToken;
 		Windows::Foundation::EventRegistrationToken m_back_cookie;
 		std::atomic<bool> continueAppFetch{ false };
@@ -64,7 +82,7 @@ namespace moonlight_xbox_dx
 		int m_returnAppId = -1;
 		void StartShelfPulse();
 		void StopShelfPulse();
-		void UpdateHeroMetadata();
+		void UpdateFeaturedMetadata();
 		void UpdateEmptyShelfState();
 		void StartAppPolling();
 		void ToggleLetterJump();
@@ -94,7 +112,7 @@ namespace moonlight_xbox_dx
 				return this->host;
 			}
 		}
-		// The app shown in the hero area: whichever shelf item is focused or hovered
+		// The app behind the ambient art and footer hints: whichever tile is focused or hovered
 		property MoonlightApp^ SelectedApp {
 			MoonlightApp^ get() {
 				return this->selectedApp;
@@ -108,19 +126,35 @@ namespace moonlight_xbox_dx
 				}
 			}
 		}
+		// The large tile: the running game, else the most recently played
+		property MoonlightApp^ FeaturedApp {
+			MoonlightApp^ get() { return this->featuredApp; }
+		}
+		// The next four games, beside the featured tile
+		property Windows::Foundation::Collections::IVector<MoonlightApp^>^ SideApps {
+			Windows::Foundation::Collections::IVector<MoonlightApp^>^ get() { return m_sideApps; }
+		}
+		// Up to six more games played before, below the featured row
+		property Windows::Foundation::Collections::IVector<MoonlightApp^>^ RecentApps {
+			Windows::Foundation::Collections::IVector<MoonlightApp^>^ get() { return m_recentApps; }
+		}
+		// Every app on the PC, A-Z
+		property Windows::Foundation::Collections::IVector<MoonlightApp^>^ AllApps {
+			Windows::Foundation::Collections::IVector<MoonlightApp^>^ get() { return m_allApps; }
+		}
 		// Full-page screen shown while the host closes a running game
 		property bool ClosingApp {
 			bool get() { return m_closingApp; }
 		}
 		void OnBackRequested(Platform::Object^ e, Windows::UI::Core::BackRequestedEventArgs^ args);
 	private:
-		void AppsGrid_ItemClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
-		void AppsGrid_GotFocus(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-		void AppTile_PointerEntered(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
+		void Tile_Click(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+		void Tile_GotFocus(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+		void Tile_PointerEntered(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
+		void Tile_RightTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::RightTappedRoutedEventArgs^ e);
 		void OnAppsChanged(Windows::Foundation::Collections::IObservableVector<MoonlightApp^>^ sender, Windows::Foundation::Collections::IVectorChangedEventArgs^ e);
 		void StartOrResume(MoonlightApp^ app);
 		void Page_KeyDown(Platform::Object^ sender, Windows::UI::Xaml::Input::KeyRoutedEventArgs^ e);
-		void AppsGrid_RightTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::RightTappedRoutedEventArgs^ e);
 		void resumeAppButton_Click(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 		void closeAppButton_Click(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 		void closeAndStartButton_Click(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
