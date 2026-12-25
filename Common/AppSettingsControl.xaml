@@ -9,6 +9,8 @@
         <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#FF91B9FF" />
         <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FF91B9FF" />
         <SolidColorBrush x:Key="SliderThumbBackground" Color="#FF91B9FF" />
+        <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="Transparent" />
+        <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundDisabled" Color="#99BDCCE5" />
         <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="Transparent" />
         <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="Transparent" />
     </UserControl.Resources>
@@ -100,7 +102,13 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsRowTitleStyle}" Text="Welcome wizard"/>
                                 <Grid Grid.Column="1" VerticalAlignment="Center">
-                                    <Button x:Name="WelcomeButton" XYFocusLeft="{x:Bind GeneralSectionButton}" Click="WelcomeButton_Click" AutomationProperties.Name="Open Welcome Wizard" Style="{StaticResource OrbitPillButtonStyle}" FontSize="15" Padding="16,8" HorizontalAlignment="Right">Open</Button>
+                                    <Button x:Name="WelcomeButton" XYFocusLeft="{x:Bind GeneralSectionButton}" Click="WelcomeButton_Click" AutomationProperties.Name="Open Welcome Wizard"
+                                            Style="{StaticResource OrbitHintButtonStyle}" IsTabStop="True" AllowFocusOnInteraction="True" HorizontalAlignment="Right">
+                                        <StackPanel Orientation="Horizontal" Spacing="14" Margin="8,8,14,8">
+                                            <TextBlock Text="Open" FontSize="16" FontWeight="SemiBold"/>
+                                            <FontIcon Glyph="&#xE76C;" FontSize="12"/>
+                                        </StackPanel>
+                                    </Button>
                                 </Grid>
                             </Grid>
                         </Border>
@@ -221,7 +229,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsRowTitleStyle}" Text="Keyboard layout"/>
                                 <Grid Grid.Column="1" VerticalAlignment="Center">
-                                    <ComboBox Style="{StaticResource SettingsValue}" x:Name="KeyboardLayoutSelector" XYFocusLeft="{x:Bind InputSectionButton}" IsEnabled="{x:Bind State.EnableKeyboard,Mode=OneWay}" SelectionChanged="LayoutSelector_SelectionChanged" AutomationProperties.Name="Keyboard layout"/>
+                                    <ComboBox Style="{StaticResource SettingsValue}" x:Name="KeyboardLayoutSelector" PlaceholderText="US (default)" XYFocusLeft="{x:Bind InputSectionButton}" IsEnabled="{x:Bind State.EnableKeyboard,Mode=OneWay}" SelectionChanged="LayoutSelector_SelectionChanged" AutomationProperties.Name="Keyboard layout"/>
                                 </Grid>
                             </Grid>
                         </Border>

@@ -143,7 +143,7 @@
                                                             <DataTemplate x:DataType="local:ScreenResolution">
                                                                 <StackPanel Orientation="Horizontal">
                                                                     <TextBlock Text="{x:Bind Width}"/>
-                                                                    <TextBlock Text=" &#xD7; "/>
+                                                                    <TextBlock Text="&#xA0;&#xD7;&#xA0;"/>
                                                                     <TextBlock Text="{x:Bind Height}"/>
                                                                 </StackPanel>
                                                             </DataTemplate>
@@ -186,7 +186,7 @@
                                                     <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
                                                         <!-- Positions in OrbitStreamUi::BitrateForStep; Maximum is MaxBitrateStep -->
                                                         <Slider Width="116" UseSystemFocusVisuals="False" x:Name="BitrateSlider" Minimum="0" Maximum="51" SmallChange="1" StepFrequency="1" IsThumbToolTipEnabled="False" ValueChanged="BitrateSlider_ValueChanged" XYFocusLeft="{x:Bind VideoSectionButton}" AutomationProperties.Name="Bitrate"/>
-                                                        <TextBlock x:Name="BitrateText" FontSize="16" VerticalAlignment="Center" Foreground="{StaticResource OrbitTextSecondaryBrush}" HorizontalAlignment="Right"/>
+                                                        <TextBlock x:Name="BitrateText" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{StaticResource OrbitTextSecondaryBrush}" HorizontalAlignment="Right"/>
                                                     </StackPanel>
                                                 </Grid>
                                             </Grid>

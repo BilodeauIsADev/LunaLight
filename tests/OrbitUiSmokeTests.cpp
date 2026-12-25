@@ -302,6 +302,14 @@ void BuildSteps(bool includeInputProbe) {
 	Page<MoonlightSettings>(L"App settings loaded");
 	Check(L"App settings clock", CheckClock);
 	Dropdown(L"HostSelector");
+	Action(L"Focus wizard without launching", []() {
+		if (!Named<Button>("WelcomeButton")->Focus(FocusState::Keyboard))
+			throw ref new FailureException("Welcome wizard is not reachable");
+	});
+	Check(L"Wizard row position", []() {
+		if (Named<TextBlock>("RowCount")->Text != L"2 / 3")
+			throw ref new FailureException("Focus did not update the wizard row");
+	});
 	Section(L"DisplaySectionButton", L"DisplayPanel");
 	Check(L"Display calibration visible", []() {
 		if (Named<Grid>("CalibrationFrame")->Visibility != Visibility::Visible)
@@ -315,6 +323,9 @@ void BuildSteps(bool includeInputProbe) {
 	Check(L"Input calibration hidden", []() {
 		if (Named<Grid>("CalibrationFrame")->Visibility != Visibility::Collapsed)
 			throw ref new FailureException("Calibration remained over standalone input settings");
+		auto layout = Named<ComboBox>("KeyboardLayoutSelector");
+		if (layout->SelectedIndex < 0 && layout->PlaceholderText->IsEmpty())
+			throw ref new FailureException("Default keyboard layout appears blank");
 	});
 	Dropdown(L"KeyboardLayoutSelector");
 	Action(L"Return from app settings", []() { Invoke("backButton"); });

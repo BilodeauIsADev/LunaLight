@@ -30,8 +30,21 @@ inline void ClearHighlight(Border^ row) {
 	row->ClearValue(Border::BorderBrushProperty);
 }
 
+// WinUI 2.7 draws its own focus ring and accent on the closed ComboBox even
+// with UseSystemFocusVisuals off. Keep the native selection cues in the popup.
+inline void HideInnerFocus(ComboBox^ combo) {
+	if (combo == nullptr || Media::VisualTreeHelper::GetChildrenCount(combo) == 0) return;
+	auto root = dynamic_cast<FrameworkElement^>(Media::VisualTreeHelper::GetChild(combo, 0));
+	if (root == nullptr) return;
+	for (auto name : { L"HighlightBackground", L"Pill" }) {
+		auto part = dynamic_cast<UIElement^>(root->FindName(ref new Platform::String(name)));
+		if (part != nullptr) part->Visibility = Visibility::Collapsed;
+	}
+}
+
 inline void Highlight(Border^ row, Platform::Object^ source, TextBlock^ count, TextBlock^ help, TextBlock^ action) {
 	OrbitInput::RememberSectionRow(source);
+	HideInnerFocus(dynamic_cast<ComboBox^>(source));
 	row->Background = BrushFor("SettingsFocusBrush");
 	row->BorderBrush = BrushFor("OrbitFocusBrush");
 	help->Text = safe_cast<Platform::String^>(row->Tag);
