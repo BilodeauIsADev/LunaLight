@@ -7,6 +7,7 @@
 #include "Pages/MoonlightSettings.xaml.h"
 #include "Pages/HostSettingsPage.xaml.h"
 #include "Common/ModalDialog.xaml.h"
+#include "Common/OrbitInput.h"
 #include <functional>
 #include <vector>
 
@@ -155,6 +156,54 @@ void BuildSteps() {
 		for (auto host : GetApplicationState()->SavedHosts) if (host->Connected && host->Paired) return true;
 		return false;
 	} });
+	Action(L"Open Library from picker", BrowseLibrary);
+	Page<AppPage>(L"Library loaded");
+	Action(L"Library clock", CheckClock);
+	steps.push_back({ L"Game list populated", []() { return Named<ItemsControl>("AllGamesList")->Items->Size > 0; } });
+	steps.push_back({ L"Featured game shown", []() {
+		return Named<Grid>("FeaturedRow")->Visibility == Visibility::Visible && Named<Button>("FeaturedTile")->Tag != nullptr;
+	} });
+	steps.push_back({ L"Ambient artwork presented or absent", []() {
+		// Settled once nothing is still decoding: no art, or art faded in
+		auto layers = Named<Grid>("AmbientLayers")->Children;
+		if (layers->Size == 0) return true;
+		for (UIElement^ child : layers) if (child->Opacity > 0) return true;
+		return false;
+	} });
+	Action(L"Check home shelf and enter All games", []() {
+		auto recent = Named<ItemsControl>("RecentTiles");
+		auto featured = Named<Button>("FeaturedTile");
+		featured->Focus(FocusState::Keyboard);
+		if (recent->Items->Size > 6 || Named<TextBlock>("ActionText")->Text->IsEmpty())
+			throw ref new FailureException("Invalid Library home shelf or missing launch action");
+		for (auto item : recent->Items) {
+			if (item == featured->Tag) throw ref new FailureException("Featured game repeated on home shelf");
+		}
+		Invoke("AllGamesButton");
+	});
+	steps.push_back({ L"All games paging controls shown", []() {
+		return Named<StackPanel>("PagingHints")->Visibility == Visibility::Visible &&
+			Named<StackPanel>("StreamProfile")->Visibility == Visibility::Collapsed;
+	} });
+	Action(L"Return to the featured game", []() { Invoke("libraryNavButton"); });
+	steps.push_back({ L"Home stream profile restored", []() {
+		return Named<StackPanel>("StreamProfile")->Visibility == Visibility::Visible &&
+			Named<Button>("FeaturedTile")->FocusState != FocusState::Unfocused;
+	} });
+	Action(L"Focus first shelf game", []() {
+		auto recent = Named<ItemsControl>("RecentTiles");
+		if (recent->Items->Size == 0) return;
+		std::vector<Control^> tiles;
+		OrbitInput::CollectFocusable(recent, tiles);
+		if (tiles.empty() || !tiles.front()->Focus(FocusState::Keyboard))
+			throw ref new FailureException("Cannot focus recent game");
+	});
+	steps.push_back({ L"Main action follows shelf focus", []() {
+		auto recent = Named<ItemsControl>("RecentTiles");
+		return recent->Items->Size == 0 || Named<Button>("FeaturedTile")->Tag == recent->Items->GetAt(0);
+	} });
+	Action(L"Open Hosts tab", []() { Invoke("hostsNavButton"); });
+	Page<HostSelectorPage>(L"Hosts after Library tab navigation");
 	Action(L"Cleanup unanimated control", []() { OrbitMotion::Stop(ref new Grid()); });
 	Action(L"Missing visual state request", []() {
 		if (VisualStateManager::GoToState(Named<Button>("AddHostCard"), "OrbitMissingState", true))
@@ -191,40 +240,9 @@ void BuildSteps() {
 	});
 	Action(L"Hide progress dialog", []() { ModalDialog::HideDialogByToken(progressToken); });
 	Menu();
-	Action(L"Open Library from picker", BrowseLibrary);
-	Page<AppPage>(L"Library loaded");
-	Action(L"Library clock", CheckClock);
-	steps.push_back({ L"Game list populated", []() { return Named<ItemsControl>("AllGamesList")->Items->Size > 0; } });
-	steps.push_back({ L"Featured game shown", []() {
-		return Named<Grid>("FeaturedRow")->Visibility == Visibility::Visible && Named<Button>("FeaturedTile")->Tag != nullptr;
-	} });
-	steps.push_back({ L"Ambient artwork presented or absent", []() {
-		// Settled once nothing is still decoding: no art, or art faded in
-		auto layers = Named<Grid>("AmbientLayers")->Children;
-		if (layers->Size == 0) return true;
-		for (UIElement^ child : layers) if (child->Opacity > 0) return true;
-		return false;
-	} });
-	Action(L"Check home shelf and enter All games", []() {
-		auto recent = Named<ItemsControl>("RecentTiles");
-		auto featured = Named<Button>("FeaturedTile");
-		featured->Focus(FocusState::Keyboard);
-		if (recent->Items->Size > 6 || Named<TextBlock>("ActionText")->Text->IsEmpty())
-			throw ref new FailureException("Invalid Library home shelf or missing launch action");
-		for (auto item : recent->Items) {
-			if (item == featured->Tag) throw ref new FailureException("Featured game repeated on home shelf");
-		}
-		Invoke("AllGamesButton");
-	});
-	steps.push_back({ L"All games paging controls shown", []() {
-		return Named<StackPanel>("PagingHints")->Visibility == Visibility::Visible &&
-			Named<StackPanel>("StreamProfile")->Visibility == Visibility::Collapsed;
-	} });
-	Action(L"Return to the featured game", []() { Invoke("libraryNavButton"); });
-	steps.push_back({ L"Home stream profile restored", []() {
-		return Named<StackPanel>("StreamProfile")->Visibility == Visibility::Visible &&
-			Named<Button>("FeaturedTile")->FocusState != FocusState::Unfocused;
-	} });
+	Action(L"Reopen Library from picker", BrowseLibrary);
+	Page<AppPage>(L"Library reopened");
+	steps.push_back({ L"Grid repopulated", []() { return Named<ItemsControl>("AllGamesList")->Items->Size > 0; } });
 	Action(L"Browse artwork rapidly", []() {
 		auto list = Named<ItemsControl>("AllGamesList");
 		list->UpdateLayout();
@@ -264,7 +282,7 @@ void BuildSteps() {
 		}
 		for (auto name : { L"HostSelector", L"UiScaleSelector", L"KeyboardLayoutSelector" }) {
 			auto control = safe_cast<Control^>(settings->FindName(ref new String(name)));
-			if (control->XYFocusLeft != Named<Button>("GlobalSettingsOption"))
+			if (dynamic_cast<Button^>(control->XYFocusLeft) != Named<Button>("GlobalSettingsOption"))
 				throw ref new FailureException("Inline app settings focus does not return to its section");
 		}
 	});

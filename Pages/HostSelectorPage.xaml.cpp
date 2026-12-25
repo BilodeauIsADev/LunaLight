@@ -378,7 +378,7 @@ void HostSelectorPage::HostsGrid_GotFocus(Platform::Object^ sender, Windows::UI:
 void HostSelectorPage::UpdateHints() {
 	unsigned int index;
 	const bool onCard = focusedHost != nullptr && focusedHostItem != nullptr
-		&& FocusManager::GetFocusedElement() == focusedHostItem
+		&& focusedHostItem->FocusState != Windows::UI::Xaml::FocusState::Unfocused
 		&& state->SavedHosts->IndexOf(focusedHost, &index);
 	const auto visible = Windows::UI::Xaml::Visibility::Visible;
 	const auto collapsed = Windows::UI::Xaml::Visibility::Collapsed;
@@ -391,7 +391,7 @@ void HostSelectorPage::UpdateHints() {
 		if (!focusedHost->Connected) action = L"Options";
 		else if (focusedHost->Paired) action = L"Open library";
 		else action = L"Pair";
-	} else if (FocusManager::GetFocusedElement() == AddHostCard) action = L"Add PC";
+	} else if (AddHostCard->FocusState != Windows::UI::Xaml::FocusState::Unfocused) action = L"Add PC";
 	if (OpenHintText->Text != action) OpenHintText->Text = action;
 }
 

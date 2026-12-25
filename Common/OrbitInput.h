@@ -33,9 +33,9 @@ inline bool HandleBumpers(Windows::UI::Xaml::Input::KeyRoutedEventArgs^ e, int a
 		available[i] = tabs[i] != nullptr && tabs[i]->IsEnabled && tabs[i]->Visibility == Windows::UI::Xaml::Visibility::Visible;
 	}
 	int currentTab = activeTab;
-	auto focused = Windows::UI::Xaml::Input::FocusManager::GetFocusedElement();
+	auto focused = dynamic_cast<Windows::UI::Xaml::Controls::Button^>(Windows::UI::Xaml::Input::FocusManager::GetFocusedElement());
 	for (int i = 0; i < 3; ++i) {
-		if (focused == tabs[i]) currentTab = i;
+		if (focused != nullptr && focused == tabs[i]) currentTab = i;
 	}
 	const int next = OrbitNavigation::NextTab(currentTab, e->Key == VirtualKey::GamepadLeftShoulder ? -1 : 1, available);
 	if (next == currentTab) return true;
@@ -65,7 +65,7 @@ inline bool HandleTabBarVertical(Windows::UI::Xaml::Input::KeyRoutedEventArgs^ e
 		return false;
 	}
 	if (HasOpenPopup()) return false;
-	auto focused = Windows::UI::Xaml::Input::FocusManager::GetFocusedElement();
+	auto focused = dynamic_cast<Windows::UI::Xaml::Controls::Button^>(Windows::UI::Xaml::Input::FocusManager::GetFocusedElement());
 	bool onTab = false;
 	for (auto tab : tabs) {
 		if (tab != nullptr && focused == tab) onTab = true;
