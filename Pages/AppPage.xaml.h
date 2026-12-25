@@ -15,8 +15,7 @@
 namespace moonlight_xbox_dx
 {
 	/// <summary>
-	/// The Library dashboard: the running or most recent game large, the next four beside
-	/// it, recently played below, then every game on the PC A-Z.
+	/// Resume-first Library with a quick shelf and the full alphabetical grid.
 	/// </summary>
 	[Windows::Foundation::Metadata::WebHostHidden]
 	public ref class AppPage sealed : Windows::UI::Xaml::Data::INotifyPropertyChanged
@@ -27,7 +26,6 @@ namespace moonlight_xbox_dx
 		MoonlightApp^ currentApp;
 		MoonlightApp^ selectedApp;
 		MoonlightApp^ featuredApp;
-		Platform::Collections::Vector<MoonlightApp^>^ m_sideApps;
 		Platform::Collections::Vector<MoonlightApp^>^ m_recentApps;
 		Platform::Collections::Vector<MoonlightApp^>^ m_allApps;
 		OrbitArtworkRequest m_artworkRequest;
@@ -35,7 +33,6 @@ namespace moonlight_xbox_dx
 		Windows::UI::Xaml::DispatcherTimer^ m_artworkLoadTimer;
 		Windows::UI::Xaml::DispatcherTimer^ m_batteryTimer;
 		Windows::Foundation::EventRegistrationToken m_selectedAppChangedToken{};
-		Windows::Foundation::EventRegistrationToken m_featuredAppChangedToken{};
 		Windows::Foundation::EventRegistrationToken m_bringIntoViewToken{};
 		// The tile focus last landed on, so Down from the tabs returns to it
 		Platform::WeakReference m_lastTile;
@@ -46,8 +43,6 @@ namespace moonlight_xbox_dx
 		bool m_restoreShelfFocus = false;
 		void OnSelectedAppChanged(MoonlightApp^ previous);
 		void OnSelectedAppPropertyChanged(Platform::Object^ sender, Windows::UI::Xaml::Data::PropertyChangedEventArgs^ e);
-		void OnFeaturedAppPropertyChanged(Platform::Object^ sender, Windows::UI::Xaml::Data::PropertyChangedEventArgs^ e);
-		void SetFeaturedApp(MoonlightApp^ app);
 		void ScheduleRebuild();
 		void RebuildDashboard();
 		Windows::UI::Xaml::Controls::Button^ TileFor(MoonlightApp^ app);
@@ -68,8 +63,6 @@ namespace moonlight_xbox_dx
 		Windows::Foundation::EventRegistrationToken m_back_cookie;
 		std::atomic<bool> continueAppFetch{ false };
 		std::atomic<bool> wasConnected{ false };
-		// The stream summary (resolution/fps/codec) shown next to "Last played"
-		Platform::String^ m_streamSummary;
 		bool m_letterJumpOpen = false;
 		bool m_closingApp = false;
 		MoonlightApp^ RunningApp();
@@ -83,6 +76,11 @@ namespace moonlight_xbox_dx
 		void StartShelfPulse();
 		void StopShelfPulse();
 		void UpdateFeaturedMetadata();
+		void ShowGridHints(bool inGrid);
+		void FocusFirstGame();
+		void Library_Click(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+		void AllGamesButton_Click(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+		void AllGamesButton_GotFocus(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 		void UpdateEmptyShelfState();
 		void StartAppPolling();
 		void ToggleLetterJump();
@@ -126,15 +124,7 @@ namespace moonlight_xbox_dx
 				}
 			}
 		}
-		// The large tile: the running game, else the most recently played
-		property MoonlightApp^ FeaturedApp {
-			MoonlightApp^ get() { return this->featuredApp; }
-		}
-		// The next four games, beside the featured tile
-		property Windows::Foundation::Collections::IVector<MoonlightApp^>^ SideApps {
-			Windows::Foundation::Collections::IVector<MoonlightApp^>^ get() { return m_sideApps; }
-		}
-		// Up to six more games played before, below the featured row
+		// Up to six other games in host order, excluding the main action.
 		property Windows::Foundation::Collections::IVector<MoonlightApp^>^ RecentApps {
 			Windows::Foundation::Collections::IVector<MoonlightApp^>^ get() { return m_recentApps; }
 		}

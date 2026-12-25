@@ -14,13 +14,11 @@
     <Page.Resources>
         <local:BoolToTextConverter x:Key="BoolToTextConverter" TrueText="On" FalseText="Off" />
         <!-- Decode widths are physical pixels: the 960x540 layout is drawn at 1920x1080 -->
-        <local:ArtworkSourceConverter x:Key="WideArtConverter" DecodeWidth="1600" />
-        <local:ArtworkSourceConverter x:Key="LargeCoverConverter" DecodeWidth="1024" />
         <local:ArtworkSourceConverter x:Key="LogoArtConverter" DecodeWidth="640" />
         <local:ArtworkSourceConverter x:Key="CoverArtConverter" DecodeWidth="340" />
         <local:EmptyToVisibilityConverter x:Key="VisibleWhenEmpty" />
 
-        <!-- Square cover with a running badge; the side grid, recently played and all games share it -->
+        <!-- Square cover with a running badge; shared by the home shelf and All games -->
         <DataTemplate x:Key="CoverTileTemplate" x:DataType="local:MoonlightApp">
             <Grid>
                 <Image Source="{x:Bind ImagePath, Mode=OneWay, Converter={StaticResource CoverArtConverter}}" Stretch="UniformToFill" />
@@ -63,114 +61,99 @@
     <!-- Interface size: AttachUiScale sizes the content, the Viewbox scales it to fit -->
     <Viewbox Stretch="Fill">
         <Grid x:Name="ScaledRoot" local:OrbitMotion.Kind="Page">
-            <!-- The highlighted game's art, decoded tiny so it reads as a blur, behind everything -->
-            <Grid x:Name="AmbientLayers" IsHitTestVisible="False" />
-            <Rectangle Fill="#A6000000" IsHitTestVisible="False" />
-            <Rectangle IsHitTestVisible="False">
-                <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#00000000" Offset="0" />
-                        <GradientStop Color="#99000000" Offset="1" />
-                    </LinearGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
+            <!-- The selected game's wide artwork fades into a solid base under the shelf. -->
+            <Grid IsHitTestVisible="False" Background="#FF0A0D11">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="76*" />
+                    <RowDefinition Height="24*" />
+                </Grid.RowDefinitions>
+                <Grid x:Name="AmbientLayers" />
+                <Rectangle Fill="{StaticResource OrbitHeroLeftFadeBrush}" />
+                <Rectangle Grid.RowSpan="2">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#BA050B13" Offset="0" />
+                            <GradientStop Color="#00050B13" Offset="0.27" />
+                            <GradientStop Color="#000A0D11" Offset="0.44" />
+                            <GradientStop Color="#FF0A0D11" Offset="0.75" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Rectangle x:Name="GridShade" Grid.RowSpan="2" Fill="#C00A0D11" Visibility="Collapsed" />
+            </Grid>
 
-            <!-- Dashboard: featured games, recently played, then the whole library A-Z -->
             <ScrollViewer x:Name="DashboardScroll" VerticalScrollBarVisibility="Hidden"
                           HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" IsTabStop="False">
-                <StackPanel x:Name="DashboardPanel" Width="864" HorizontalAlignment="Center" Padding="0,72,0,96">
-                    <!-- Placeholder tiles with a soft pulse while the app list loads -->
-                    <StackPanel x:Name="ShelfLoadingPanel" Orientation="Horizontal" Spacing="12" Visibility="Collapsed">
-                        <Border Width="508" Height="286" CornerRadius="12" Background="{StaticResource OrbitSurfaceBrush}" Opacity="0.5" />
-                        <Grid Width="332" Height="286" RowSpacing="12" ColumnSpacing="12" Opacity="0.5">
-                            <Grid.RowDefinitions>
-                                <RowDefinition />
-                                <RowDefinition />
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition />
-                                <ColumnDefinition />
-                            </Grid.ColumnDefinitions>
-                            <Border CornerRadius="12" Background="{StaticResource OrbitSurfaceBrush}" />
-                            <Border Grid.Column="1" CornerRadius="12" Background="{StaticResource OrbitSurfaceBrush}" />
-                            <Border Grid.Row="1" CornerRadius="12" Background="{StaticResource OrbitSurfaceBrush}" />
-                            <Border Grid.Row="1" Grid.Column="1" CornerRadius="12" Background="{StaticResource OrbitSurfaceBrush}" />
-                        </Grid>
+                <StackPanel x:Name="DashboardPanel" Width="864" HorizontalAlignment="Center">
+                    <StackPanel x:Name="ShelfLoadingPanel" Margin="0,126,0,0" Spacing="20" Visibility="Collapsed">
+                        <Border Width="268" Height="76" HorizontalAlignment="Left" CornerRadius="6" Background="{StaticResource OrbitSurfaceBrush}" />
+                        <Border Width="124" Height="40" HorizontalAlignment="Left" CornerRadius="6" Background="{StaticResource OrbitSurfaceBrush}" />
+                        <Border Height="112" Margin="0,45,0,0" CornerRadius="6" Background="{StaticResource OrbitSurfaceBrush}" />
                     </StackPanel>
 
-                    <!-- Featured: the running or most recent game large, the next four beside it -->
-                    <Grid x:Name="FeaturedRow" ColumnSpacing="12" Visibility="Collapsed">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="508" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Button x:Name="FeaturedTile" Style="{StaticResource OrbitGameTileStyle}" Width="508" Height="286" VerticalAlignment="Top"
-                                Tag="{x:Bind FeaturedApp, Mode=OneWay}" AutomationProperties.Name="{x:Bind FeaturedApp.Name, Mode=OneWay}"
-                                Click="Tile_Click" GotFocus="Tile_GotFocus" RightTapped="Tile_RightTapped" PointerEntered="Tile_PointerEntered">
-                            <Grid>
-                                <!-- Square cover until the wide art is downloaded, or when there is none -->
-                                <Image Source="{x:Bind FeaturedApp.ImagePath, Mode=OneWay, Converter={StaticResource LargeCoverConverter}}" Stretch="UniformToFill" />
-                                <Image Source="{x:Bind FeaturedApp.BackgroundPath, Mode=OneWay, Converter={StaticResource WideArtConverter}}" Stretch="UniformToFill" />
-                                <Rectangle>
-                                    <Rectangle.Fill>
-                                        <LinearGradientBrush StartPoint="0,1" EndPoint="0,0">
-                                            <GradientStop Color="#D9000000" Offset="0" />
-                                            <GradientStop Color="#00000000" Offset="0.6" />
-                                        </LinearGradientBrush>
-                                    </Rectangle.Fill>
-                                </Rectangle>
-                                <StackPanel VerticalAlignment="Bottom" Margin="22,0,22,18" Spacing="10">
-                                    <Grid Height="84" MaxWidth="300" HorizontalAlignment="Left">
-                                        <TextBlock Text="{x:Bind FeaturedApp.Name, Mode=OneWay}" Visibility="{x:Bind FeaturedApp.LogoPath, Mode=OneWay, Converter={StaticResource VisibleWhenEmpty}}"
-                                                   FontSize="30" FontWeight="SemiBold" LineHeight="34" TextWrapping="WrapWholeWords" MaxLines="2" TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Bottom" Foreground="{StaticResource OrbitTextBrush}" />
-                                        <Image Source="{x:Bind FeaturedApp.LogoPath, Mode=OneWay, Converter={StaticResource LogoArtConverter}}" Stretch="Uniform"
-                                               HorizontalAlignment="Left" VerticalAlignment="Bottom" />
-                                    </Grid>
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <Border Visibility="{x:Bind FeaturedApp.CurrentlyRunning, Mode=OneWay}" Background="#2E4ADE80" CornerRadius="10" Padding="9,3" VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <Ellipse Width="6" Height="6" Fill="{StaticResource OrbitRunningBrush}" VerticalAlignment="Center" />
-                                                <TextBlock Text="RUNNING" FontSize="10" FontWeight="Bold" CharacterSpacing="80" Foreground="#FFBBF7D0" />
-                                            </StackPanel>
-                                        </Border>
-                                        <TextBlock x:Name="FeaturedMetaText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" MaxWidth="400" Foreground="{StaticResource OrbitTextBrush}" />
-                                    </StackPanel>
-                                </StackPanel>
+                    <!-- One viewport at every interface size. The shelf and the main action stay in view together. -->
+                    <Grid x:Name="FeaturedRow" Height="{Binding Height, ElementName=ScaledRoot}" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Margin="2,62,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Grid Height="84" MaxWidth="355" HorizontalAlignment="Left">
+                                <TextBlock Text="{x:Bind SelectedApp.Name, Mode=OneWay}" Visibility="{x:Bind SelectedApp.LogoPath, Mode=OneWay, Converter={StaticResource VisibleWhenEmpty}}"
+                                           FontSize="34" FontWeight="SemiBold" LineHeight="38" TextWrapping="WrapWholeWords" MaxLines="2"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{StaticResource OrbitTextBrush}" />
+                                <Image Source="{x:Bind SelectedApp.LogoPath, Mode=OneWay, Converter={StaticResource LogoArtConverter}}"
+                                       Stretch="Uniform" MaxWidth="300" HorizontalAlignment="Left" />
                             </Grid>
-                        </Button>
-                        <ItemsControl x:Name="SideTiles" Grid.Column="1" ItemsSource="{x:Bind SideApps}" IsTabStop="False">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <VariableSizedWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="2" ItemWidth="172" ItemHeight="149" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="local:MoonlightApp">
-                                    <Button Style="{StaticResource OrbitGameTileStyle}" Width="160" Height="137" HorizontalAlignment="Left" VerticalAlignment="Top"
-                                            Tag="{x:Bind}" Content="{x:Bind}" ContentTemplate="{StaticResource CoverTileTemplate}"
-                                            AutomationProperties.Name="{x:Bind Name, Mode=OneWay}"
-                                            Click="Tile_Click" GotFocus="Tile_GotFocus" RightTapped="Tile_RightTapped" PointerEntered="Tile_PointerEntered" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                            <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,12,0,21">
+                                <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{StaticResource OrbitRunningBrush}"
+                                         Visibility="{x:Bind SelectedApp.CurrentlyRunning, Mode=OneWay}" />
+                                <TextBlock x:Name="FeaturedMetaText" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                           MaxWidth="380" Foreground="{StaticResource OrbitTextBrush}" />
+                            </StackPanel>
+                            <Button x:Name="FeaturedTile" Style="{StaticResource OrbitGameTileStyle}" Width="124" Height="40" Background="White"
+                                    Tag="{x:Bind SelectedApp, Mode=OneWay}" AutomationProperties.Name="{x:Bind SelectedApp.Name, Mode=OneWay}"
+                                    Click="Tile_Click" GotFocus="Tile_GotFocus" RightTapped="Tile_RightTapped">
+                                <StackPanel Orientation="Horizontal" Spacing="9" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Path Data="M0,0 L0,14 L12,7 Z" Fill="#FF12151C" VerticalAlignment="Center" />
+                                    <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="#FF12151C"
+                                               Text="{x:Bind SelectedApp.CurrentlyRunning, Mode=OneWay, Converter={StaticResource BoolToTextConverter}, ConverterParameter='Resume|Play'}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Margin="0,0,0,80">
+                            <TextBlock x:Name="ShelfTitle" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,14" Foreground="{StaticResource OrbitTextBrush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="13">
+                                <ItemsControl x:Name="RecentTiles" ItemsSource="{x:Bind RecentApps}" IsTabStop="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" Spacing="13" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="local:MoonlightApp">
+                                            <Button Style="{StaticResource OrbitGameTileStyle}" Width="112" Height="112"
+                                                    Tag="{x:Bind}" Content="{x:Bind}" ContentTemplate="{StaticResource CoverTileTemplate}"
+                                                    AutomationProperties.Name="{x:Bind Name, Mode=OneWay}"
+                                                    Click="Tile_Click" GotFocus="Tile_GotFocus" RightTapped="Tile_RightTapped" PointerEntered="Tile_PointerEntered" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button x:Name="AllGamesButton" Style="{StaticResource OrbitGameTileStyle}" Width="112" Height="112"
+                                        Background="#FF242B32" AutomationProperties.Name="All games" Click="AllGamesButton_Click" GotFocus="AllGamesButton_GotFocus">
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="9">
+                                        <Path HorizontalAlignment="Center" Stroke="White" StrokeThickness="2" StrokeLineJoin="Round"
+                                              Data="M1,1 H11 V11 H1 Z M17,1 H27 V11 H17 Z M1,17 H11 V27 H1 Z M17,17 H27 V27 H17 Z" />
+                                        <TextBlock Text="All games" FontSize="14" FontWeight="SemiBold" Foreground="White" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
                     </Grid>
 
-                    <!-- Recently played, after the five featured games -->
-                    <StackPanel x:Name="RecentSection" Margin="0,24,0,0" Visibility="Collapsed">
-                        <TextBlock Text="Recently played" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10" Foreground="{StaticResource OrbitTextBrush}" />
-                        <ItemsControl x:Name="RecentTiles" ItemsSource="{x:Bind RecentApps}" IsTabStop="False" ItemTemplate="{StaticResource CaptionedTileTemplate}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" Spacing="14" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                    </StackPanel>
-
                     <!-- Every game on the PC, A-Z; View jumps to a letter -->
-                    <StackPanel x:Name="AllGamesSection" Margin="0,24,0,0" Visibility="Collapsed">
+                    <StackPanel x:Name="AllGamesSection" MinHeight="{Binding Height, ElementName=ScaledRoot}" Padding="0,80,0,86" Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,10">
                             <TextBlock Text="All games" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource OrbitTextBrush}" />
                             <TextBlock x:Name="AllGamesCountText" FontSize="13" VerticalAlignment="Bottom" Foreground="{StaticResource OrbitTextTertiaryBrush}" />
@@ -185,7 +168,7 @@
                     </StackPanel>
 
                     <!-- Shown when the host reports no apps at all -->
-                    <StackPanel x:Name="ShelfEmptyPanel" Visibility="Collapsed">
+                    <StackPanel x:Name="ShelfEmptyPanel" Margin="0,172,0,0" Visibility="Collapsed">
                         <TextBlock Style="{StaticResource OrbitShelfTitleTextStyle}" Text="No apps on this host" />
                         <TextBlock Text="Add games in Sunshine's Applications page, then come back."
                                    FontSize="14" Margin="0,6,0,0" TextWrapping="Wrap" MaxWidth="470" HorizontalAlignment="Left"
@@ -194,30 +177,43 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- Keeps the top bar readable over tiles scrolled beneath it -->
-            <Rectangle Height="76" VerticalAlignment="Top" IsHitTestVisible="False">
-                <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#D9000000" Offset="0" />
-                        <GradientStop Color="#00000000" Offset="1" />
-                    </LinearGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
+            <!-- Mask the rows that scroll under the fixed navigation and button hints. -->
+            <Grid Visibility="{Binding Visibility, ElementName=GridShade}" IsHitTestVisible="False">
+                <Rectangle Height="80" VerticalAlignment="Top">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#FF0A0D11" Offset="0.62" />
+                            <GradientStop Color="#000A0D11" Offset="1" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Rectangle Height="76" VerticalAlignment="Bottom">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,1" EndPoint="0,0">
+                            <GradientStop Color="#FF0A0D11" Offset="0.54" />
+                            <GradientStop Color="#000A0D11" Offset="1" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+            </Grid>
 
-            <!-- Top bar: tabs centred between the bumpers, PC, controller battery and clock on the right -->
-            <Grid Margin="48,20,48,0" Height="34" VerticalAlignment="Top">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="4">
-                    <ContentControl Style="{StaticResource OrbitKeyLBStyle}" Margin="0,0,6,0" />
-                    <Button x:Name="libraryNavButton" Style="{StaticResource OrbitNavButtonStyle}" Content="Library" Background="{StaticResource OrbitTabSelectedBrush}" Foreground="{StaticResource OrbitTabSelectedTextBrush}" />
-                    <Button x:Name="settingsNavButton" Style="{StaticResource OrbitNavButtonStyle}" Content="Settings" Click="settingsButton_Click" />
-                    <ContentControl Style="{StaticResource OrbitKeyRBStyle}" Margin="6,0,0,0" />
+            <Grid Width="864" Margin="0,22,0,0" Height="36" VerticalAlignment="Top">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="7">
+                    <Image Source="ms-appx:///Assets/LunalightMark.png" Width="30" Height="30" Margin="-3,-2,0,0" />
+                    <TextBlock Text="Lunalight" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="White" />
                 </StackPanel>
-                <TextBlock x:Name="ReconnectingText" Text="Reconnecting&#x2026;" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource OrbitTextBrush}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+                    <ContentControl Style="{StaticResource OrbitKeyLBStyle}" />
+                    <Button x:Name="hostsNavButton" Style="{StaticResource OrbitNavButtonStyle}" FontSize="14" Content="Hosts" Click="backButton_Click" />
+                    <Grid>
+                        <Button x:Name="libraryNavButton" Style="{StaticResource OrbitNavButtonStyle}" FontSize="14" Foreground="White" Content="Library" Click="Library_Click" />
+                        <Border Background="#FF94EF72" VerticalAlignment="Bottom" Margin="11,0,11,-3" Height="3" CornerRadius="2" />
+                    </Grid>
+                    <Button x:Name="settingsNavButton" Style="{StaticResource OrbitNavButtonStyle}" FontSize="14" Content="Settings" Click="settingsButton_Click" />
+                    <ContentControl Style="{StaticResource OrbitKeyRBStyle}" />
+                </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="16">
-                    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-                        <Ellipse Width="6" Height="6" Fill="{StaticResource OrbitRunningBrush}" VerticalAlignment="Center" />
-                        <TextBlock Text="{x:Bind Host.ComputerName, Mode=OneWay}" FontSize="13" Foreground="{StaticResource OrbitTextBrush}" />
-                    </StackPanel>
+                    <TextBlock x:Name="ReconnectingText" Text="Reconnecting&#x2026;" Visibility="Collapsed" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource OrbitTextBrush}" />
                     <!-- First controller's battery; hidden for wired pads and pads that don't report it -->
                     <StackPanel x:Name="BatteryPanel" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center" Visibility="Collapsed">
                         <FontIcon x:Name="BatteryChargingIcon" Glyph="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="{StaticResource OrbitTextBrush}" Visibility="Collapsed" />
@@ -231,19 +227,18 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Controller hints over a soft fade: page-wide moves on the left, actions on the right.
-                 Margins rather than Spacing so hidden hints leave no gap. -->
-            <Rectangle Height="72" VerticalAlignment="Bottom" IsHitTestVisible="False">
-                <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0,1" EndPoint="0,0">
-                        <GradientStop Color="#F2000000" Offset="0" />
-                        <GradientStop Color="#BF000000" Offset="0.45" />
-                        <GradientStop Color="#00000000" Offset="1" />
-                    </LinearGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
-            <Grid Margin="48,0,48,18" VerticalAlignment="Bottom">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+            <Grid Width="864" Margin="0,0,0,24" VerticalAlignment="Bottom">
+                <StackPanel x:Name="StreamProfile" Orientation="Horizontal" HorizontalAlignment="Left" Spacing="9" VerticalAlignment="Center">
+                    <FontIcon Glyph="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="White" />
+                    <TextBlock Text="{x:Bind Host.ComputerName, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" MaxWidth="150"
+                               TextTrimming="CharacterEllipsis" Foreground="White" />
+                    <Border Background="#55FFFFFF" Width="1" Height="13" Margin="3,0" />
+                    <TextBlock x:Name="StreamSummary" FontSize="13" Foreground="{StaticResource OrbitTextSecondaryBrush}" />
+                    <Border BorderThickness="1" BorderBrush="#BBFFFFFF" CornerRadius="2" Padding="3,0" VerticalAlignment="Center" Visibility="{x:Bind Host.EnableHDR, Mode=OneWay}">
+                        <TextBlock Text="HDR" FontSize="10" FontWeight="SemiBold" Foreground="White" />
+                    </Border>
+                </StackPanel>
+                <StackPanel x:Name="PagingHints" Orientation="Horizontal" HorizontalAlignment="Left" Visibility="Collapsed">
                     <StackPanel x:Name="PageHint" Orientation="Horizontal" Spacing="5" Margin="0,0,18,0">
                         <StackPanel Orientation="Horizontal" Spacing="2">
                             <ContentControl Style="{StaticResource OrbitKeyLTStyle}" />
@@ -257,17 +252,23 @@
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <StackPanel x:Name="StreamHint" Orientation="Horizontal" Spacing="5" Margin="18,0,0,0">
-                        <ContentControl Style="{StaticResource OrbitKeyAStyle}" />
-                        <TextBlock Style="{StaticResource OrbitHintTextStyle}" Text="{x:Bind SelectedApp.CurrentlyRunning, Mode=OneWay, Converter={StaticResource BoolToTextConverter}, ConverterParameter='Resume|Play'}" />
+                    <StackPanel x:Name="CloseHint" Orientation="Horizontal" Spacing="6" Margin="18,0,0,0">
+                        <Border Width="19" Height="19" CornerRadius="10" Background="#FF72BBFF" VerticalAlignment="Center">
+                            <TextBlock Text="X" FontSize="12" FontWeight="Bold" Foreground="#FF0A0D11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Style="{StaticResource OrbitHintTextStyle}" FontSize="13" Text="Close game" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="5" Margin="18,0,0,0" Visibility="{x:Bind SelectedApp.CurrentlyRunning, Mode=OneWay}">
-                        <ContentControl Style="{StaticResource OrbitKeyXStyle}" />
-                        <TextBlock Style="{StaticResource OrbitHintTextStyle}" Text="Close app" />
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="18,0,0,0">
+                        <Border Width="19" Height="19" CornerRadius="10" Background="#FFFFDA68" VerticalAlignment="Center">
+                            <TextBlock Text="Y" FontSize="12" FontWeight="Bold" Foreground="#FF0A0D11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Style="{StaticResource OrbitHintTextStyle}" FontSize="13" Text="Stream settings" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="5" Margin="18,0,0,0">
-                        <ContentControl Style="{StaticResource OrbitKeyYStyle}" />
-                        <TextBlock Style="{StaticResource OrbitHintTextStyle}" Text="Stream settings" />
+                    <StackPanel x:Name="StreamHint" Orientation="Horizontal" Spacing="6" Margin="18,0,0,0">
+                        <Border Width="19" Height="19" CornerRadius="10" Background="#FF81E47E" VerticalAlignment="Center">
+                            <TextBlock Text="A" FontSize="12" FontWeight="Bold" Foreground="#FF0A0D11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock x:Name="ActionText" Style="{StaticResource OrbitHintTextStyle}" FontSize="13" />
                     </StackPanel>
                 </StackPanel>
             </Grid>

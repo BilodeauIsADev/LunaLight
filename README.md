@@ -18,13 +18,13 @@
 
 Pair your gaming PC, wake it from sleep, and launch your library with a controller.
 Lunalight forks [Moonlight UWP](https://github.com/TheElixZammuto/moonlight-xbox) with a
-monochrome interface built around square game covers, ambient artwork, and per-host
+dark interface built around square game covers, ambient artwork, and per-host
 presets. Stream over H.264, HEVC, or the PyroWave D3D12 compute decoder on Xbox Series X|S.
 
 ## Browse from the couch
 
-- **Square covers and ambient artwork.** Pulls square covers, game logos, and wide backgrounds from [SteamGridDB](https://www.steamgriddb.com/), with blurred ambient art behind the game shelf. Missing logos keep the game title; missing covers fall back to the host's box art.
-- **Recently played first.** Active games stay at the front of the shelf, followed by recently played titles with relative last-played labels. Press **View** on long libraries to jump by letter.
+- **Resume or play.** The Library opens on the running game or your most recent title. Moving across the shelf updates the game logo, wide background, and launch action. Artwork comes from [SteamGridDB](https://www.steamgriddb.com/), with the game title and host box art as fallbacks.
+- **Recently played first.** The shelf shows up to six other recently played games. Select **All games** to browse the full library alphabetically, then press **B** to return to the shelf. Press **View** on long libraries to jump by letter.
 - **Controller-first navigation.** Switch between **HOSTS**, **LIBRARY**, and **SETTINGS** with **LB** and **RB**, page the shelf with **LT** and **RT**, and pair or test connections without leaving the gamepad. System reduced-motion settings disable UI animations automatically.
 
 ## Wake and sign in

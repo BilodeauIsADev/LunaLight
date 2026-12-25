@@ -75,9 +75,14 @@ with a controller at the console's supported display sizes:
   Menu opens Settings. PC options and Wake hints appear only on a focused PC,
   and the A hint matches Add PC, Pair, Open library, or Options.
 - Use LB / RB from the shelf and settings controls. They switch the centered top
-  tabs in the displayed order. Check the selected white pill and regional clock
-  on Library, Settings, and PC settings. LT / RT page the library and stop at
-  either end.
+  tabs in the displayed order. Check the green Library underline, the white
+  selection pill on Settings and PC settings, and the regional clock.
+- On Library, check the Play or Resume action, the green focus ring, and the
+  stream profile at 80%, 90%, and 100% interface size. Down moves to the shelf,
+  Up restores the featured game. With no play history, check the Your library
+  label. Test one game, six recent games, and a long list. A on All games
+  enters the alphabetical grid. LT / RT page it, View jumps by letter, and B
+  returns to the All games tile. B again returns to the original PC picker.
 - In PC settings, focus or select App settings. General, Display, and Input
   options appear in the same page. Left returns to App settings in the section
   list, and selecting Video returns to the PC's stream options. Check that the

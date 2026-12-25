@@ -205,6 +205,26 @@ void BuildSteps() {
 		for (UIElement^ child : layers) if (child->Opacity > 0) return true;
 		return false;
 	} });
+	Action(L"Check home shelf and enter All games", []() {
+		auto recent = Named<ItemsControl>("RecentTiles");
+		auto featured = Named<Button>("FeaturedTile");
+		featured->Focus(FocusState::Keyboard);
+		if (recent->Items->Size > 6 || Named<TextBlock>("ActionText")->Text->IsEmpty())
+			throw ref new FailureException("Invalid Library home shelf or missing launch action");
+		for (auto item : recent->Items) {
+			if (item == featured->Tag) throw ref new FailureException("Featured game repeated on home shelf");
+		}
+		Invoke("AllGamesButton");
+	});
+	steps.push_back({ L"All games paging controls shown", []() {
+		return Named<StackPanel>("PagingHints")->Visibility == Visibility::Visible &&
+			Named<StackPanel>("StreamProfile")->Visibility == Visibility::Collapsed;
+	} });
+	Action(L"Return to the featured game", []() { Invoke("libraryNavButton"); });
+	steps.push_back({ L"Home stream profile restored", []() {
+		return Named<StackPanel>("StreamProfile")->Visibility == Visibility::Visible &&
+			Named<Button>("FeaturedTile")->FocusState != FocusState::Unfocused;
+	} });
 	Action(L"Browse artwork rapidly", []() {
 		auto list = Named<ItemsControl>("AllGamesList");
 		list->UpdateLayout();

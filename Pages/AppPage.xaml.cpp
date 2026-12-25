@@ -86,7 +86,6 @@ static Button^ FindTileButton(DependencyObject^ root) {
 
 AppPage::AppPage()
 {
-	m_sideApps = ref new Platform::Collections::Vector<MoonlightApp^>();
 	m_recentApps = ref new Platform::Collections::Vector<MoonlightApp^>();
 	m_allApps = ref new Platform::Collections::Vector<MoonlightApp^>();
 	InitializeComponent();
@@ -99,7 +98,10 @@ AppPage::AppPage()
 		auto page = weakThis.Resolve<AppPage>();
 		if (page == nullptr) return;
 		page->m_artworkLoadTimer->Stop();
-		if (page->m_heroActive && page->SelectedApp != nullptr) page->SelectedApp->EnsureHeroArtwork();
+		if (page->m_heroActive && page->SelectedApp != nullptr) {
+			page->SelectedApp->EnsureHeroArtwork();
+			page->UpdateAmbientArt();
+		}
 	});
 	m_batteryTimer = ref new DispatcherTimer();
 	m_batteryTimer->Interval = ShelfPulseTime(30000);
@@ -133,16 +135,12 @@ void AppPage::OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ 
 		m_appsChangedToken = observableApps->VectorChanged += ref new VectorChangedEventHandler<MoonlightApp^>(this, &AppPage::OnAppsChanged);
 	}
 
-	// The stream summary belongs to this navigation's host; rebuild it
-	m_streamSummary = nullptr;
 	if (host->Resolution != nullptr) {
-		Platform::String^ sep = ref new Platform::String(L" \u00B7 ");
-		Platform::String^ summary = L"Streams at " + Utils::StringFromStdString(std::to_string(host->Resolution->Width)) + L"\u00D7" +
-			Utils::StringFromStdString(std::to_string(host->Resolution->Height)) + sep +
-			Utils::StringFromStdString(std::to_string(host->FPS)) + L" FPS";
-		if (host->VideoCodec != nullptr) summary = summary + sep + host->VideoCodec;
-		if (host->EnableHDR) summary = summary + sep + L"HDR";
-		m_streamSummary = summary;
+		Platform::String^ resolution = host->Resolution->Width == 3840 && host->Resolution->Height == 2160
+			? ref new Platform::String(L"4K")
+			: Utils::StringFromStdString(std::to_string(host->Resolution->Width)) + L"\u00D7" +
+				Utils::StringFromStdString(std::to_string(host->Resolution->Height));
+		StreamSummary->Text = resolution + L" \u00B7 " + Utils::StringFromStdString(std::to_string(host->FPS)) + L" FPS";
 	}
 	// Lay out the list already known (from the host page) while it refreshes
 	auto returning = GetAppById(host, m_returnAppId);
@@ -304,7 +302,7 @@ void AppPage::OnAppsChanged(IObservableVector<MoonlightApp^>^ sender, IVectorCha
 		// A refresh rebuilds the list with new objects: remember what was
 		// highlighted (and whether a tile had focus) to restore it on rebuild.
 		m_restoreAppId = SelectedApp->Id;
-		m_restoreShelfFocus = OrbitInput::HasFocusIn(DashboardScroll);
+		m_restoreShelfFocus = OrbitInput::HasFocusIn(DashboardScroll) && !OrbitInput::HasFocusIn(AllGamesButton);
 		SelectedApp = nullptr;
 	}
 	// The list arrives an item at a time; lay the dashboard out once it settles
@@ -352,12 +350,18 @@ void AppPage::RebuildDashboard() {
 		auto app = host->Apps->GetAt(i);
 		if (app != nullptr) apps.push_back(app);
 	}
-	MoonlightApp^ featured = apps.empty() ? nullptr : apps[0];
-	std::vector<MoonlightApp^> side, recent;
-	for (size_t i = 1; i < apps.size() && i < 5; ++i) side.push_back(apps[i]);
-	for (size_t i = 5; i < apps.size() && recent.size() < 6; ++i) {
-		if (apps[i]->CurrentlyRunning || GetApplicationState()->GetLastPlayed(host, apps[i]->Id) > 0) recent.push_back(apps[i]);
+	featuredApp = apps.empty() ? nullptr : apps[0];
+	std::vector<MoonlightApp^> recent;
+	for (size_t i = 1; i < apps.size() && recent.size() < 6; ++i) {
+		if (GetApplicationState()->GetLastPlayed(host, apps[i]->Id) <= 0) break;
+		recent.push_back(apps[i]);
 	}
+	// A new host has no history. Offer games without claiming they have been played.
+	ShelfTitle->Text = recent.empty() ? L"Your library" : L"Recently played";
+	if (recent.empty()) {
+		for (size_t i = 1; i < apps.size() && recent.size() < 6; ++i) recent.push_back(apps[i]);
+	}
+	RecentTiles->Visibility = VisibleIf(!recent.empty());
 	std::vector<MoonlightApp^> all = apps;
 	std::stable_sort(all.begin(), all.end(), [](MoonlightApp^ a, MoonlightApp^ b) {
 		const wchar_t* left = a->Name != nullptr ? a->Name->Data() : L"";
@@ -365,27 +369,23 @@ void AppPage::RebuildDashboard() {
 		return _wcsicmp(left, right) < 0;
 	});
 
-	SetFeaturedApp(featured);
-	ReplaceApps(m_sideApps, side);
 	ReplaceApps(m_recentApps, recent);
 	ReplaceApps(m_allApps, all);
-	FeaturedRow->Visibility = VisibleIf(featured != nullptr);
-	RecentSection->Visibility = VisibleIf(!recent.empty());
+	FeaturedRow->Visibility = VisibleIf(featuredApp != nullptr);
 	AllGamesSection->Visibility = VisibleIf(!all.empty());
 	AllGamesCountText->Text = all.size() == 1 ? ref new Platform::String(L"1 game")
 		: Utils::StringFromStdString(std::to_string(all.size())) + L" games";
 
-	// After a refresh, return to the game that was highlighted before it
+	// A removed game must not leave the main action blank after a refresh.
 	if (m_restoreAppId != -1) {
 		auto restored = GetAppById(host, m_restoreAppId);
-		if (restored != nullptr) {
-			SelectedApp = restored;
-			if (m_restoreShelfFocus) focusId = restored->Id;
-			m_restoreAppId = -1;
-			m_restoreShelfFocus = false;
-		}
+		SelectedApp = restored != nullptr ? restored : featuredApp;
+		if (m_restoreShelfFocus && SelectedApp != nullptr) focusId = SelectedApp->Id;
+		m_restoreAppId = -1;
+		m_restoreShelfFocus = false;
 	}
-	if (SelectedApp == nullptr && m_restoreAppId == -1) SelectedApp = featured;
+	if (SelectedApp == nullptr) SelectedApp = featuredApp;
+	UpdateFeaturedMetadata();
 
 	if (focusId != -1) {
 		auto focusedApp = TileApp(FocusManager::GetFocusedElement());
@@ -397,51 +397,30 @@ void AppPage::RebuildDashboard() {
 	}
 }
 
-void AppPage::SetFeaturedApp(MoonlightApp^ app) {
-	if (featuredApp != app) {
-		if (featuredApp != nullptr && m_featuredAppChangedToken.Value != 0) {
-			featuredApp->PropertyChanged -= m_featuredAppChangedToken;
-			m_featuredAppChangedToken.Value = 0;
-		}
-		featuredApp = app;
-		if (app != nullptr) {
-			// Weak, so the app list does not keep a left page alive
-			Platform::WeakReference weakThis(this);
-			m_featuredAppChangedToken = app->PropertyChanged += ref new Windows::UI::Xaml::Data::PropertyChangedEventHandler(
-				[weakThis](Platform::Object^ sender, Windows::UI::Xaml::Data::PropertyChangedEventArgs^ e) {
-					auto page = weakThis.Resolve<AppPage>();
-					if (page != nullptr) page->OnFeaturedAppPropertyChanged(sender, e);
-				});
-			// The large tile shows wide art and the game's logo, downloaded on demand
-			app->EnsureHeroArtwork();
-		}
-		PropertyChanged(this, ref new Windows::UI::Xaml::Data::PropertyChangedEventArgs("FeaturedApp"));
-	}
-	UpdateFeaturedMetadata();
-}
-
-void AppPage::OnFeaturedAppPropertyChanged(Platform::Object^ sender, Windows::UI::Xaml::Data::PropertyChangedEventArgs^ e) {
-	if (sender != featuredApp) return;
-	if (e->PropertyName == L"CurrentlyRunning") UpdateFeaturedMetadata();
-}
-
-// "Last played ..." (or the PC it runs on) and the stream summary on the featured tile
+// Artwork, metadata and the footer all follow the highlighted game.
 void AppPage::UpdateFeaturedMetadata() {
-	auto app = featuredApp;
-	Platform::String^ metadata = nullptr;
-	if (app != nullptr && host != nullptr) {
-		if (app->CurrentlyRunning) {
-			metadata = L"On " + host->ComputerName;
-		} else {
-			const long long stamp = GetApplicationState()->GetLastPlayed(host, app->Id);
-			const long long now = time(nullptr);
-			Platform::String^ label = Utils::StringFromStdString(OrbitRecents::RelativeTimeLabel(stamp, now));
-			// RelativeTimeLabel already reads "Never played" when there is no stamp
-			metadata = stamp > 0 && stamp <= now ? L"Last played " + label : label;
-		}
-		if (m_streamSummary != nullptr) metadata = metadata + L" · " + m_streamSummary;
+	auto app = SelectedApp;
+	const bool browse = OrbitInput::HasFocusIn(AllGamesButton);
+	const bool running = app != nullptr && app->CurrentlyRunning;
+	CloseHint->Visibility = VisibleIf(running && !browse);
+	StreamHint->Visibility = VisibleIf(app != nullptr);
+	ActionText->Text = browse ? L"All games" : (running ? L"Resume" : L"Play");
+	if (app == nullptr || host == nullptr) return;
+	if (running) {
+		FeaturedMetaText->Text = L"Running on " + host->ComputerName;
+	} else {
+		const long long stamp = GetApplicationState()->GetLastPlayed(host, app->Id);
+		const long long now = time(nullptr);
+		FeaturedMetaText->Text = stamp > 0 && stamp <= now
+			? L"Last played " + Utils::StringFromStdString(OrbitRecents::RelativeTimeLabel(stamp, now))
+			: L"Play on " + host->ComputerName;
 	}
-	FeaturedMetaText->Text = metadata;
+}
+
+void AppPage::ShowGridHints(bool inGrid) {
+	StreamProfile->Visibility = VisibleIf(!inGrid);
+	PagingHints->Visibility = VisibleIf(inGrid);
+	GridShade->Visibility = VisibleIf(inGrid);
 }
 
 Button^ AppPage::TileIn(ItemsControl^ list, MoonlightApp^ app) {
@@ -453,7 +432,7 @@ Button^ AppPage::TileIn(ItemsControl^ list, MoonlightApp^ app) {
 Button^ AppPage::TileFor(MoonlightApp^ app) {
 	if (app == nullptr) return nullptr;
 	if (app == featuredApp && FeaturedRow->Visibility == Windows::UI::Xaml::Visibility::Visible) return FeaturedTile;
-	ItemsControl^ lists[] = { SideTiles, RecentTiles, AllGamesList };
+	ItemsControl^ lists[] = { RecentTiles, AllGamesList };
 	for (auto list : lists) {
 		auto tile = TileIn(list, app);
 		if (tile != nullptr) return tile;
@@ -477,10 +456,36 @@ void AppPage::Tile_Click(Platform::Object^ sender, Windows::UI::Xaml::RoutedEven
 }
 
 void AppPage::Tile_GotFocus(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e) {
-	auto app = TileApp(sender);
+	// Pointer clicks should launch the game already displayed. Moving Up with the
+	// controller restores the running or most recently played game.
+	auto button = safe_cast<Button^>(sender);
+	auto app = button == FeaturedTile && button->FocusState != Windows::UI::Xaml::FocusState::Pointer ? featuredApp : TileApp(sender);
 	if (app == nullptr) return;
 	m_lastTile = Platform::WeakReference(sender);
-	SelectedApp = app;
+	ShowGridHints(OrbitInput::HasFocusIn(AllGamesList));
+	if (SelectedApp == app) UpdateFeaturedMetadata();
+	else SelectedApp = app;
+}
+
+void AppPage::AllGamesButton_GotFocus(Platform::Object^ sender, RoutedEventArgs^) {
+	m_lastTile = Platform::WeakReference(sender);
+	ShowGridHints(false);
+	if (SelectedApp == featuredApp) UpdateFeaturedMetadata();
+	else SelectedApp = featuredApp;
+}
+
+void AppPage::FocusFirstGame() {
+	if (m_allApps->Size == 0) return;
+	auto first = TileIn(AllGamesList, m_allApps->GetAt(0));
+	if (first != nullptr) first->Focus(Windows::UI::Xaml::FocusState::Keyboard);
+}
+
+void AppPage::AllGamesButton_Click(Platform::Object^, RoutedEventArgs^) {
+	FocusFirstGame();
+}
+
+void AppPage::Library_Click(Platform::Object^, RoutedEventArgs^) {
+	FocusTile(featuredApp);
 }
 
 void AppPage::Tile_PointerEntered(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e) {
@@ -542,6 +547,8 @@ void AppPage::OnDashboardBringIntoView(UIElement^ sender, BringIntoViewRequested
 	const auto rect = args->TargetRect;
 	const auto top = target->TransformToVisual(DashboardPanel)->TransformPoint(Point(rect.X, rect.Y));
 	double offset = top.Y + rect.Height / 2 - DashboardScroll->ViewportHeight / 2;
+	// Keep the entire first grid row below the fixed top bar, even for one game.
+	offset = (std::max)(FeaturedRow->ActualHeight, offset);
 	offset = (std::max)(0.0, (std::min)(DashboardScroll->ScrollableHeight, offset));
 	DashboardScroll->ChangeView(nullptr, ref new Platform::Box<double>(offset), nullptr, !OrbitMotion::Enabled());
 }
@@ -590,7 +597,7 @@ void AppPage::Page_KeyDown(Platform::Object^ sender, Windows::UI::Xaml::Input::K
 	if (m_pinDialog != nullptr || OrbitInput::HasOpenPopup()) return;
 	switch (e->Key) {
 	case Windows::System::VirtualKey::GamepadX:
-		if (SelectedApp != nullptr && SelectedApp->CurrentlyRunning) {
+		if (!OrbitInput::HasFocusIn(AllGamesButton) && SelectedApp != nullptr && SelectedApp->CurrentlyRunning) {
 			closeAppButton_Click(nullptr, nullptr);
 			e->Handled = true;
 		}
@@ -992,7 +999,7 @@ void AppPage::HideClosingScreen() {
 }
 
 void AppPage::backButton_Click(Platform::Object ^ sender, Windows::UI::Xaml::RoutedEventArgs ^ e) {
-	this->Frame->GoBack();
+	if (this->Frame->CanGoBack) this->Frame->GoBack();
 }
 
 void AppPage::settingsButton_Click(Platform::Object ^ sender, Windows::UI::Xaml::RoutedEventArgs ^ e) {
@@ -1019,18 +1026,23 @@ void AppPage::OnBackRequested(Platform::Object^ e, Windows::UI::Core::BackReques
 		args->Handled = true;
 		return;
 	}
+	if (OrbitInput::HasFocusIn(AllGamesList)) {
+		AllGamesButton->Focus(Windows::UI::Xaml::FocusState::Keyboard);
+		args->Handled = true;
+		return;
+	}
 	if (this->Frame->CanGoBack) {
 		this->Frame->GoBack();
 		args->Handled = true;
 	}
-                                                        }
-
+}
 
 void AppPage::OnLoaded(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e) {
 	m_heroActive = true;
 	if (SelectedApp != nullptr && m_selectedAppChangedToken.Value == 0) {
 		m_selectedAppChangedToken = SelectedApp->PropertyChanged += ref new Windows::UI::Xaml::Data::PropertyChangedEventHandler(this, &AppPage::OnSelectedAppPropertyChanged);
 	}
+	if (SelectedApp != nullptr) SelectedApp->EnsureHeroArtwork();
 	UpdateAmbientArt();
 	UpdateBattery();
 	m_batteryTimer->Start();
@@ -1088,9 +1100,24 @@ void AppPage::Page_PreviewKeyDown(Platform::Object^ sender, Windows::UI::Xaml::I
 		default: break;
 		}
 	}
-	if (OrbitInput::HandleBumpers(e, 1, nullptr, libraryNavButton, settingsNavButton)) return;
-	if (OrbitInput::HandleTabBarVertical(e, { libraryNavButton, settingsNavButton }, [this]() { return ShelfFocusTarget(); })) return;
-	HandlePageTriggers(e);
+	if (OrbitInput::HandleBumpers(e, 1, hostsNavButton, libraryNavButton, settingsNavButton)) return;
+	if (OrbitInput::HandleTabBarVertical(e, { hostsNavButton, libraryNavButton, settingsNavButton }, [this]() { return ShelfFocusTarget(); })) return;
+	if (HandlePageTriggers(e) || OrbitInput::HasOpenPopup()) return;
+
+	// From any column Up goes to the main action, never diagonally to a tab.
+	using namespace Windows::System;
+	const bool up = e->Key == VirtualKey::GamepadDPadUp || e->Key == VirtualKey::GamepadLeftThumbstickUp || e->Key == VirtualKey::Up;
+	const bool down = e->Key == VirtualKey::GamepadDPadDown || e->Key == VirtualKey::GamepadLeftThumbstickDown || e->Key == VirtualKey::Down;
+	if ((!up && !down) || !OrbitInput::HasFocusIn(FeaturedRow)) return;
+	e->Handled = true;
+	if (OrbitInput::HasFocusIn(FeaturedTile)) {
+		if (up) libraryNavButton->Focus(Windows::UI::Xaml::FocusState::Keyboard);
+		else if (m_recentApps->Size == 0 || !FocusTile(m_recentApps->GetAt(0))) AllGamesButton->Focus(Windows::UI::Xaml::FocusState::Keyboard);
+	} else if (up) {
+		FocusTile(featuredApp);
+	} else {
+		FocusFirstGame();
+	}
 }
 
 void AppPage::ShowShelfLoading(bool show) {
@@ -1210,12 +1237,20 @@ void AppPage::OnSelectedAppChanged(MoonlightApp^ previous) {
 	if (SelectedApp != nullptr) {
 		m_selectedAppChangedToken = SelectedApp->PropertyChanged += ref new Windows::UI::Xaml::Data::PropertyChangedEventHandler(this, &AppPage::OnSelectedAppPropertyChanged);
 	}
-	if (m_heroActive) UpdateAmbientArt();
+	UpdateFeaturedMetadata();
+	// Wait for focus to settle before decoding TV-sized images during rapid paging.
+	m_artworkLoadTimer->Stop();
+	if (m_pendingArtwork != nullptr) {
+		m_artworkRequest.Invalidate();
+		ClearPendingArtwork();
+	}
+	if (m_heroActive && SelectedApp != nullptr) m_artworkLoadTimer->Start();
 }
 
 void AppPage::OnSelectedAppPropertyChanged(Platform::Object^ sender, Windows::UI::Xaml::Data::PropertyChangedEventArgs^ e) {
 	if (sender != SelectedApp) return;
-	if (e->PropertyName == L"BackgroundPath" || e->PropertyName == L"ImagePath") UpdateAmbientArt();
+	if (e->PropertyName == L"CurrentlyRunning") UpdateFeaturedMetadata();
+	if (!m_artworkLoadTimer->IsEnabled && (e->PropertyName == L"BackgroundPath" || e->PropertyName == L"ImagePath")) UpdateAmbientArt();
 }
 
 // The highlighted game's wide art, else its cover, fills the page behind the tiles
@@ -1228,8 +1263,6 @@ void AppPage::UpdateAmbientArt() {
 	if (app->BackgroundPath != nullptr && !app->BackgroundPath->IsEmpty()) path = app->BackgroundPath;
 	else if (!IsPlaceholderArt(app->ImagePath)) path = app->ImagePath;
 	LoadAmbientArt(path);
-	// Passing quickly over tiles should not start a download for each
-	m_artworkLoadTimer->Start();
 }
 
 void AppPage::LoadAmbientArt(Platform::String^ path) {
@@ -1245,8 +1278,8 @@ void AppPage::LoadAmbientArt(Platform::String^ path) {
 	try {
 		auto address = OrbitArtworkUri(path->Data(), Windows::Storage::ApplicationData::Current->LocalFolder->Path->Data());
 		auto source = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage();
-		// Decoded tiny and stretched, so it reads as a blur
-		source->DecodePixelWidth = 40;
+		// Keep wide art sharp on the TV without decoding full-size box art.
+		source->DecodePixelWidth = SelectedApp != nullptr && path == SelectedApp->BackgroundPath ? 1920 : 960;
 		source->ImageOpened += ref new RoutedEventHandler([weakThis, request](Platform::Object^ sender, RoutedEventArgs^) {
 			auto page = weakThis.Resolve<AppPage>();
 			if (page != nullptr) page->PresentAmbientArt(safe_cast<Windows::UI::Xaml::Media::ImageSource^>(sender), request);
@@ -1350,7 +1383,7 @@ void AppPage::FocusShelfOnArrival() {
 	auto focused = FocusManager::GetFocusedElement();
 	if (TileApp(focused) != nullptr && OrbitInput::HasFocusIn(DashboardScroll)) return;
 	auto button = dynamic_cast<Windows::UI::Xaml::Controls::Primitives::ButtonBase^>(focused);
-	if (button != nullptr && button != libraryNavButton) return;
+	if (button != nullptr && button != libraryNavButton && button != hostsNavButton) return;
 	UpdateLayout();
 	auto target = m_returnAppId != -1 ? GetAppById(host, m_returnAppId) : nullptr;
 	if (target == nullptr || !FocusTile(target)) FocusTile(featuredApp);
@@ -1359,7 +1392,7 @@ void AppPage::FocusShelfOnArrival() {
 // The tile focus last left, so Down from the tabs returns to it
 Windows::UI::Xaml::Controls::Control^ AppPage::ShelfFocusTarget() {
 	auto tile = m_lastTile.Resolve<Button>();
-	if (tile != nullptr && VisualTreeHelper::GetParent(tile) != nullptr && TileApp(tile) != nullptr) return tile;
+	if (tile != nullptr && VisualTreeHelper::GetParent(tile) != nullptr && (tile == AllGamesButton || TileApp(tile) != nullptr)) return tile;
 	if (FeaturedRow->Visibility == Windows::UI::Xaml::Visibility::Visible) return FeaturedTile;
 	return nullptr;
 }
