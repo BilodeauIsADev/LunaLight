@@ -2,217 +2,242 @@
     x:Class="moonlight_xbox_dx.AppSettingsControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    XYFocusKeyboardNavigation="Enabled">
+    XYFocusKeyboardNavigation="Enabled" IsTabStop="False">
     <UserControl.Resources>
-        <SolidColorBrush x:Key="SettingsCardBrush" Color="#D9141416"/>
-        <SolidColorBrush x:Key="SettingsCardBorderBrush" Color="#1FFFFFFF"/>
-        <SolidColorBrush x:Key="SettingsCardFocusedBrush" Color="#3DFFFFFF"/>
-        <SolidColorBrush x:Key="SettingsCardFocusedBorderBrush" Color="#CCFFFFFF"/>
-        <!-- Option card: dark glass; the card holding focus lights up -->
-        <Style x:Key="SettingsRowStyle" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource SettingsCardBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource SettingsCardBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="14,10"/>
-            <Setter Property="MinHeight" Value="50"/>
-        </Style>
-        <Style x:Key="SettingsRowTitleStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Foreground" Value="{StaticResource OrbitTextBrush}"/>
-        </Style>
-        <Style x:Key="SettingsDescriptionStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="Foreground" Value="{StaticResource OrbitTextTertiaryBrush}"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-        </Style>
-        <Style x:Key="SettingsIntroStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="LineHeight" Value="19"/>
-            <Setter Property="Foreground" Value="{StaticResource OrbitTextSecondaryBrush}"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-        </Style>
-        <Style TargetType="ComboBox" BasedOn="{StaticResource OrbitComboBoxStyle}">
-            <Setter Property="Width" Value="220"/>
-        </Style>
-        <Style TargetType="Slider">
-            <Setter Property="Width" Value="220"/>
-            <Setter Property="FocusVisualPrimaryBrush" Value="{StaticResource OrbitFocusBrush}"/>
-            <Setter Property="FocusVisualSecondaryThickness" Value="0"/>
-        </Style>
-        <Style TargetType="ToggleSwitch">
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="FocusVisualPrimaryBrush" Value="{StaticResource OrbitFocusBrush}"/>
-            <Setter Property="FocusVisualSecondaryThickness" Value="0"/>
-        </Style>
-        <Style TargetType="CheckBox">
-            <Setter Property="FocusVisualPrimaryBrush" Value="{StaticResource OrbitFocusBrush}"/>
-            <Setter Property="FocusVisualSecondaryThickness" Value="0"/>
-        </Style>
+        <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#FF91B9FF" />
+        <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FF91B9FF" />
+        <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#FF91B9FF" />
+        <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FF91B9FF" />
+        <SolidColorBrush x:Key="SliderThumbBackground" Color="#FF91B9FF" />
+        <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="Transparent" />
+        <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="Transparent" />
     </UserControl.Resources>
-    <ScrollViewer x:Name="ContentScroll" VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" IsTabStop="False" Padding="6,4,10,6">
-        <StackPanel>
-            <StackPanel x:Name="GeneralPanel" Spacing="8" Visibility="Visible">
-                <TextBlock x:Name="GeneralHeading" Text="General" FontSize="22" Foreground="{StaticResource OrbitTextBrush}" Margin="0,8,0,4"/>
-                <TextBlock Style="{StaticResource SettingsIntroStyle}" Margin="0,0,0,10" Text="Resolution, frame rate and bitrate are set per PC: press Y in a PC's library to change them."/>
-                <Border Style="{StaticResource SettingsRowStyle}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="220"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Spacing="3">
-                            <TextBlock Style="{StaticResource SettingsRowTitleStyle}" Text="Autostart host"/>
-                        </StackPanel>
-                        <Grid Grid.Column="1" VerticalAlignment="Center">
-                            <ComboBox x:Name="HostSelector" SelectionChanged="HostSelector_SelectionChanged" AutomationProperties.Name="Autostart host"/>
-                        </Grid>
-                    </Grid>
-                </Border>
-                <Border Style="{StaticResource SettingsRowStyle}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="220"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Spacing="3">
-                            <TextBlock Style="{StaticResource SettingsRowTitleStyle}" Text="Welcome wizard"/>
-                        </StackPanel>
-                        <Grid Grid.Column="1" VerticalAlignment="Center">
-                            <Button x:Name="WelcomeButton" Click="WelcomeButton_Click" AutomationProperties.Name="Open Welcome Wizard" Style="{StaticResource OrbitPillButtonStyle}" FontSize="15" Padding="16,8" HorizontalAlignment="Right">Open Welcome Wizard</Button>
-                        </Grid>
-                    </Grid>
-                </Border>
-                <Border Style="{StaticResource SettingsRowStyle}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="220"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Spacing="3">
-                            <TextBlock Style="{StaticResource SettingsRowTitleStyle}" Text="Navigation sounds"/>
-                            <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="Play the console's sounds when moving focus and selecting."/>
-                        </StackPanel>
-                        <Grid Grid.Column="1" VerticalAlignment="Center">
-                            <ToggleSwitch x:Name="NavigationSoundsToggle" IsOn="{x:Bind State.NavigationSounds,Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" HorizontalAlignment="Right" AutomationProperties.Name="Navigation sounds"/>
-                        </Grid>
-                    </Grid>
-                </Border>
+    <Grid ColumnSpacing="38">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="46"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="218"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel Spacing="5">
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="10,11,0,24">
+                <Grid Width="50" Height="50">
+                    <Ellipse>
+                        <Ellipse.Fill>
+                            <LinearGradientBrush StartPoint="0.2,0" EndPoint="0.8,1">
+                                <GradientStop Color="#FF90B1FE" Offset="0" />
+                                <GradientStop Color="#FF243F96" Offset="1" />
+                            </LinearGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                    <FontIcon Glyph="&#xE7FC;" FontSize="24" />
+                </Grid>
+                <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock x:Name="ConsoleName" Text="Xbox" MaxWidth="144" FontSize="18" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="This console" FontSize="14" Foreground="#FFBDCCE5" />
+                    </StackPanel>
+                </StackPanel>
             </StackPanel>
-            <StackPanel x:Name="DisplayPanel" Spacing="8" Visibility="Collapsed">
-                <TextBlock x:Name="DisplayHeading" Text="Display" FontSize="22" Foreground="{StaticResource OrbitTextBrush}" Margin="0,28,0,4"/>
-                <TextBlock Style="{StaticResource SettingsIntroStyle}" Margin="0,0,0,10" Text="Your TV may crop the edges of the picture. Adjust the margins until the whole white outline and its corner marks are visible."/>
-                <Border Style="{StaticResource SettingsRowStyle}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="220"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Spacing="3">
-                            <TextBlock Style="{StaticResource SettingsRowTitleStyle}" Text="Interface size"/>
-                            <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="Size of the menus. The stream itself is not affected."/>
-                        </StackPanel>
-                        <Grid Grid.Column="1" VerticalAlignment="Center">
-                            <ComboBox x:Name="UiScaleSelector" SelectionChanged="UiScaleSelector_SelectionChanged" AutomationProperties.Name="Interface size">
-                                <ComboBoxItem Content="Large (100%)" Tag="100"/>
-                                <ComboBoxItem Content="Medium (90%)" Tag="90"/>
-                                <ComboBoxItem Content="Small (80%)" Tag="80"/>
-                            </ComboBox>
-                        </Grid>
-                    </Grid>
-                </Border>
-                <Border Style="{StaticResource SettingsRowStyle}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="220"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Spacing="3">
-                            <TextBlock Style="{StaticResource SettingsRowTitleStyle}" Text="Screen margin height"/>
-                        </StackPanel>
-                        <Grid Grid.Column="1" VerticalAlignment="Center">
-                            <Slider Value="{x:Bind State.ScreenMarginHeight}" x:DefaultBindMode="TwoWay" Minimum="0" Maximum="100" StepFrequency="1" x:Name="ScreenMarginHeightSlider" AutomationProperties.Name="Screen margin height"/>
-                        </Grid>
-                    </Grid>
-                </Border>
-                <Border Style="{StaticResource SettingsRowStyle}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="220"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Spacing="3">
-                            <TextBlock Style="{StaticResource SettingsRowTitleStyle}" Text="Screen margin width"/>
-                        </StackPanel>
-                        <Grid Grid.Column="1" VerticalAlignment="Center">
-                            <Slider Value="{x:Bind State.ScreenMarginWidth}" x:DefaultBindMode="TwoWay" Minimum="0" Maximum="100" StepFrequency="1" x:Name="ScreenMarginWidthSlider" AutomationProperties.Name="Screen margin width"/>
-                        </Grid>
-                    </Grid>
-                </Border>
-                <Border Style="{StaticResource SettingsRowStyle}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="220"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Spacing="3">
-                            <TextBlock Style="{StaticResource SettingsRowTitleStyle}" Text="Use for menus too"/>
-                            <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="Also inset the Hosts, Library and Settings screens. The stream always uses the margin."/>
-                        </StackPanel>
-                        <Grid Grid.Column="1" VerticalAlignment="Center">
-                            <ToggleSwitch x:Name="MenuSafeAreaToggle" IsOn="{x:Bind State.MenuSafeArea,Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" HorizontalAlignment="Right" AutomationProperties.Name="Use the screen margin for menus"/>
-                        </Grid>
-                    </Grid>
-                </Border>
-            </StackPanel>
-            <StackPanel x:Name="InputPanel" Spacing="8" Visibility="Collapsed">
-                <TextBlock x:Name="InputHeading" Text="Input" FontSize="22" Foreground="{StaticResource OrbitTextBrush}" Margin="0,28,0,4"/>
-                <TextBlock Style="{StaticResource SettingsIntroStyle}" Margin="0,0,0,10" Text="How the controller drives the mouse and keyboard on your PC while streaming."/>
-                <Border Style="{StaticResource SettingsRowStyle}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="220"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Spacing="3">
-                            <TextBlock Style="{StaticResource SettingsRowTitleStyle}" Text="Mouse sensitivity"/>
-                        </StackPanel>
-                        <Grid Grid.Column="1" VerticalAlignment="Center">
-                            <Slider Value="{x:Bind State.MouseSensitivity}" x:DefaultBindMode="TwoWay" Minimum="1" Maximum="16" StepFrequency="1" x:Name="MouseSensitivitySlider" AutomationProperties.Name="Mouse sensitivity"/>
-                        </Grid>
-                    </Grid>
-                </Border>
-                <Border Style="{StaticResource SettingsRowStyle}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="220"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Spacing="3">
-                            <TextBlock Style="{StaticResource SettingsRowTitleStyle}" Text="Experimental keyboard"/>
-                        </StackPanel>
-                        <Grid Grid.Column="1" VerticalAlignment="Center">
-                            <ToggleSwitch Name="KeyboardEnable" XYFocusRight="{x:Bind KeyboardLayoutSelector}" IsOn="{x:Bind State.EnableKeyboard,Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" HorizontalAlignment="Right" AutomationProperties.Name="Experimental keyboard"/>
-                        </Grid>
-                    </Grid>
-                </Border>
-                <Border Style="{StaticResource SettingsRowStyle}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="220"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Spacing="3">
-                            <TextBlock Style="{StaticResource SettingsRowTitleStyle}" Text="Keyboard layout"/>
-                        </StackPanel>
-                        <Grid Grid.Column="1" VerticalAlignment="Center">
-                            <ComboBox x:Name="KeyboardLayoutSelector" IsEnabled="{x:Bind State.EnableKeyboard,Mode=OneWay}" SelectionChanged="LayoutSelector_SelectionChanged" AutomationProperties.Name="Keyboard layout"/>
-                        </Grid>
-                    </Grid>
-                </Border>
-            </StackPanel>
+            <Button x:Name="GeneralSectionButton" Style="{StaticResource SettingsSection}" AutomationProperties.Name="General"
+                    Click="SectionButton_Click" GotFocus="SectionButton_GotFocus" XYFocusRight="{x:Bind HostSelector}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="12">
+                    <Border Width="4" Height="26" CornerRadius="2" Background="{Binding BorderBrush,ElementName=GeneralSectionButton}"/>
+                    <FontIcon Glyph="&#xE713;" FontSize="21" />
+                    <TextBlock Text="General" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="DisplaySectionButton" Style="{StaticResource SettingsSection}" AutomationProperties.Name="Display"
+                    Click="SectionButton_Click" GotFocus="SectionButton_GotFocus" XYFocusRight="{x:Bind UiScaleSelector}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="12">
+                    <Border Width="4" Height="26" CornerRadius="2" Background="{Binding BorderBrush,ElementName=DisplaySectionButton}"/>
+                    <FontIcon Glyph="&#xE7F4;" FontSize="21" />
+                    <TextBlock Text="Display" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="InputSectionButton" Style="{StaticResource SettingsSection}" AutomationProperties.Name="Input"
+                    Click="SectionButton_Click" GotFocus="SectionButton_GotFocus" XYFocusRight="{x:Bind MouseSensitivitySlider}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="12">
+                    <Border Width="4" Height="26" CornerRadius="2" Background="{Binding BorderBrush,ElementName=InputSectionButton}"/>
+                    <FontIcon Glyph="&#xE7FC;" FontSize="21" />
+                    <TextBlock Text="Input" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
         </StackPanel>
-    </ScrollViewer>
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="46"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Grid Margin="4,0,10,6">
+                <TextBlock x:Name="SectionTitle" Text="General" FontWeight="SemiBold" FontSize="27" VerticalAlignment="Center"/>
+                <TextBlock x:Name="RowCount" FontSize="15" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#FFBDCCE5"/>
+            </Grid>
+            <ScrollViewer Grid.Row="1" x:Name="ContentScroll" VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" IsTabStop="False" Padding="4,4,10,4">
+                <StackPanel>
+                    <StackPanel x:Name="GeneralPanel" Spacing="7" Visibility="Visible">
+                        <Border Style="{StaticResource SettingsRowStyle}" GotFocus="Option_GotFocus"
+                                Tag="Choose a PC to connect to automatically when Lunalight opens.">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="220"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsRowTitleStyle}" Text="Autostart host"/>
+                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <ComboBox Style="{StaticResource SettingsValue}" x:Name="HostSelector" XYFocusLeft="{x:Bind GeneralSectionButton}" SelectionChanged="HostSelector_SelectionChanged" AutomationProperties.Name="Autostart host"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource SettingsRowStyle}" GotFocus="Option_GotFocus"
+                                Tag="Walk through PC setup and pairing.">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="220"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsRowTitleStyle}" Text="Welcome wizard"/>
+                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <Button x:Name="WelcomeButton" XYFocusLeft="{x:Bind GeneralSectionButton}" Click="WelcomeButton_Click" AutomationProperties.Name="Open Welcome Wizard" Style="{StaticResource OrbitPillButtonStyle}" FontSize="15" Padding="16,8" HorizontalAlignment="Right">Open</Button>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource SettingsRowStyle}" GotFocus="Option_GotFocus"
+                                Tag="Play console sounds when you move focus and select items.">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="220"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsRowTitleStyle}" Text="Navigation sounds"/>
+                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <ToggleSwitch UseSystemFocusVisuals="False" x:Name="NavigationSoundsToggle" XYFocusLeft="{x:Bind GeneralSectionButton}" IsOn="{x:Bind State.NavigationSounds,Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" HorizontalAlignment="Right" AutomationProperties.Name="Navigation sounds"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel x:Name="DisplayPanel" Spacing="7" Visibility="Collapsed">
+                        <Border Style="{StaticResource SettingsRowStyle}" GotFocus="Option_GotFocus"
+                                Tag="Choose the size of menus and text. The stream keeps its original size.">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="220"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsRowTitleStyle}" Text="Interface size"/>
+                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <ComboBox Style="{StaticResource SettingsValue}" x:Name="UiScaleSelector" XYFocusLeft="{x:Bind DisplaySectionButton}" SelectionChanged="UiScaleSelector_SelectionChanged" AutomationProperties.Name="Interface size">
+                                        <ComboBoxItem Content="Large (100%)" Tag="100"/>
+                                        <ComboBoxItem Content="Medium (90%)" Tag="90"/>
+                                        <ComboBoxItem Content="Small (80%)" Tag="80"/>
+                                    </ComboBox>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource SettingsRowStyle}" GotFocus="Option_GotFocus"
+                                Tag="Inset the picture until the top and bottom corner marks are visible.">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="220"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsRowTitleStyle}" Text="Vertical margin"/>
+                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+                                        <Slider Width="152" UseSystemFocusVisuals="False" Value="{x:Bind State.ScreenMarginHeight}" x:DefaultBindMode="TwoWay" Minimum="0" Maximum="100" StepFrequency="1" x:Name="ScreenMarginHeightSlider" XYFocusLeft="{x:Bind DisplaySectionButton}" AutomationProperties.Name="Screen margin height"/>
+                                        <TextBlock Width="44" VerticalAlignment="Center" TextAlignment="Right" FontSize="16" Text="{Binding Value,ElementName=ScreenMarginHeightSlider}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource SettingsRowStyle}" GotFocus="Option_GotFocus"
+                                Tag="Inset the picture until the left and right corner marks are visible.">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="220"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsRowTitleStyle}" Text="Horizontal margin"/>
+                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+                                        <Slider Width="152" UseSystemFocusVisuals="False" Value="{x:Bind State.ScreenMarginWidth}" x:DefaultBindMode="TwoWay" Minimum="0" Maximum="100" StepFrequency="1" x:Name="ScreenMarginWidthSlider" XYFocusLeft="{x:Bind DisplaySectionButton}" AutomationProperties.Name="Screen margin width"/>
+                                        <TextBlock Width="44" VerticalAlignment="Center" TextAlignment="Right" FontSize="16" Text="{Binding Value,ElementName=ScreenMarginWidthSlider}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource SettingsRowStyle}" GotFocus="Option_GotFocus"
+                                Tag="Use the stream margins on the Hosts, Library and Settings screens too.">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="220"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsRowTitleStyle}" Text="Apply to menus"/>
+                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <ToggleSwitch UseSystemFocusVisuals="False" x:Name="MenuSafeAreaToggle" XYFocusLeft="{x:Bind DisplaySectionButton}" IsOn="{x:Bind State.MenuSafeArea,Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" HorizontalAlignment="Right" AutomationProperties.Name="Use the screen margin for menus"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel x:Name="InputPanel" Spacing="7" Visibility="Collapsed">
+                        <Border Style="{StaticResource SettingsRowStyle}" GotFocus="Option_GotFocus"
+                                Tag="Adjust how quickly the pointer moves with the controller.">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="220"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsRowTitleStyle}" Text="Mouse sensitivity"/>
+                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+                                        <Slider Width="152" UseSystemFocusVisuals="False" Value="{x:Bind State.MouseSensitivity}" x:DefaultBindMode="TwoWay" Minimum="1" Maximum="16" StepFrequency="1" x:Name="MouseSensitivitySlider" XYFocusLeft="{x:Bind InputSectionButton}" AutomationProperties.Name="Mouse sensitivity"/>
+                                        <TextBlock Width="44" VerticalAlignment="Center" TextAlignment="Right" FontSize="16" Text="{Binding Value,ElementName=MouseSensitivitySlider}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource SettingsRowStyle}" GotFocus="Option_GotFocus"
+                                Tag="Use the experimental on-screen keyboard while streaming.">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="220"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsRowTitleStyle}" Text="Experimental keyboard"/>
+                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <ToggleSwitch UseSystemFocusVisuals="False" Name="KeyboardEnable" XYFocusLeft="{x:Bind InputSectionButton}" XYFocusRight="{x:Bind KeyboardLayoutSelector}" IsOn="{x:Bind State.EnableKeyboard,Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" HorizontalAlignment="Right" AutomationProperties.Name="Experimental keyboard"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource SettingsRowStyle}" GotFocus="Option_GotFocus"
+                                Tag="Match the keyboard layout on the PC.">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="220"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsRowTitleStyle}" Text="Keyboard layout"/>
+                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <ComboBox Style="{StaticResource SettingsValue}" x:Name="KeyboardLayoutSelector" XYFocusLeft="{x:Bind InputSectionButton}" IsEnabled="{x:Bind State.EnableKeyboard,Mode=OneWay}" SelectionChanged="LayoutSelector_SelectionChanged" AutomationProperties.Name="Keyboard layout"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+        <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,4,96,0" ColumnSpacing="16">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock x:Name="HelpText" FontSize="14" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="#FFDEE8FA"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7">
+                <Border Width="22" Height="22" CornerRadius="11" Background="#FF87E674" VerticalAlignment="Center">
+                    <TextBlock Text="A" Style="{StaticResource SettingsKey}" />
+                </Border>
+                <TextBlock x:Name="ActionText" Text="Select" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+    </Grid>
 </UserControl>

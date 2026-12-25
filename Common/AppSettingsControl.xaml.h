@@ -13,17 +13,17 @@ public:
 		ApplicationState^ get() { return state; }
 	}
 internal:
-	// 0 = General, 1 = Display, 2 = Input; -1 shows all groups inline.
-	void ShowSection(int section, Windows::UI::Xaml::Controls::Control^ returnTarget,
-		Windows::UI::Xaml::FrameworkElement^ calibrationFrame);
-	Windows::UI::Xaml::Controls::Control^ SectionFocusTarget(int section);
+	void Activate(Windows::UI::Xaml::FrameworkElement^ calibrationFrame);
+	Windows::UI::Xaml::Controls::Button^ ActiveSection() { return m_activeSection; }
+	Windows::UI::Xaml::Controls::ScrollViewer^ Options() { return ContentScroll; }
 private:
 	ApplicationState^ state;
-	int m_section = -1;
+	Windows::UI::Xaml::Controls::Button^ m_activeSection;
 	Platform::WeakReference m_calibrationFrame;
-	Windows::UI::Xaml::Controls::Border^ m_focusedCard;
-	void HookCards();
-	void HighlightCard(Windows::UI::Xaml::Controls::Border^ card);
+	Windows::UI::Xaml::Controls::Border^ m_focusedRow;
+	void SectionButton_GotFocus(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+	void SectionButton_Click(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+	void Option_GotFocus(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 	void HostSelector_SelectionChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
 	void WelcomeButton_Click(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 	void UiScaleSelector_SelectionChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);

@@ -1286,6 +1286,69 @@
                 <Setter Property="ItemContainerStyle" Value="{StaticResource OrbitComboBoxItemStyle}" />
             </Style>
             <Style TargetType="ComboBox" BasedOn="{StaticResource OrbitComboBoxStyle}" />
+
+            <!-- Orbit settings. The row carries focus so value controls stay quiet. -->
+            <SolidColorBrush x:Key="SettingsAccentBrush" Color="#FF91B9FF" />
+            <SolidColorBrush x:Key="SettingsActiveBrush" Color="#4082ABF4" />
+            <LinearGradientBrush x:Key="SettingsFocusBrush" StartPoint="0,0" EndPoint="1,0.5">
+                <GradientStop Color="#FF32548E" Offset="0" />
+                <GradientStop Color="#FF203E75" Offset="1" />
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="SettingsShadeBrush" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#A8060C19" Offset="0" />
+                <GradientStop Color="#4A041024" Offset="0.74" />
+                <GradientStop Color="#1C020717" Offset="1" />
+            </LinearGradientBrush>
+            <Style x:Key="SettingsTab" TargetType="Button" BasedOn="{StaticResource OrbitRowButtonStyle}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="#FFBDCCE5" />
+                <Setter Property="HorizontalAlignment" Value="Center" />
+                <Setter Property="FontSize" Value="17" />
+                <Setter Property="Padding" Value="12,5" />
+            </Style>
+            <Style x:Key="SettingsSection" TargetType="Button" BasedOn="{StaticResource OrbitRowButtonStyle}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="#FFBDCCE5" />
+                <Setter Property="Height" Value="52" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </Style>
+            <Style x:Key="SettingsRowStyle" TargetType="Border">
+                <Setter Property="Background" Value="#D3192742" />
+                <Setter Property="BorderBrush" Value="#12FFFFFF" />
+                <Setter Property="BorderThickness" Value="2" />
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="Padding" Value="17,4,12,4" />
+                <Setter Property="MinHeight" Value="58" />
+            </Style>
+            <Style x:Key="SettingsRowTitleStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="17" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Foreground" Value="{StaticResource OrbitTextBrush}" />
+            </Style>
+            <Style x:Key="SettingsDescriptionStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Foreground" Value="{StaticResource OrbitWarningBrush}" />
+            </Style>
+            <Style x:Key="SettingsValue" TargetType="ComboBox" BasedOn="{StaticResource OrbitComboBoxStyle}">
+                <Setter Property="Width" Value="220" />
+                <Setter Property="HorizontalContentAlignment" Value="Right" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="UseSystemFocusVisuals" Value="False" />
+            </Style>
+            <Style x:Key="SettingsKey" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontWeight" Value="Bold" />
+                <Setter Property="Foreground" Value="#FF0B1119" />
+                <Setter Property="HorizontalAlignment" Value="Center" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
             <Style TargetType="ComboBoxItem" BasedOn="{StaticResource OrbitComboBoxItemStyle}" />
             <Style x:Key="OrbitMenuFlyoutPresenterStyle" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource DefaultMenuFlyoutPresenterStyle}">
                 <Setter Property="Background" Value="{StaticResource OrbitOverlayBrush}" />

@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "Common/OrbitSky.xaml.h"
 #include "Pages\HostSettingsPage.g.h"
 #include "State\ScreenResolution.h"
 #include "Common\AppSettingsControl.xaml.h"
@@ -144,7 +145,8 @@ namespace moonlight_xbox_dx
 	private:
 		void SectionButton_GotFocus(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 		void SectionButton_Click(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-		void Page_GotFocus(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+		void Tab_Click(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+		void Option_GotFocus(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 		Windows::UI::Xaml::Controls::Border^ m_focusedRow;
 		void ShowBitrate();
 		void BitrateSlider_ValueChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::Primitives::RangeBaseValueChangedEventArgs^ e);

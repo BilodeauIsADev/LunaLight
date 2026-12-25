@@ -7,7 +7,7 @@
 #include "Pages/MoonlightSettings.xaml.h"
 #include "Pages/HostSettingsPage.xaml.h"
 #include "Common/ModalDialog.xaml.h"
-#include "Common/OrbitInput.h"
+#include "Common/OrbitSettings.h"
 #include <functional>
 #include <vector>
 
@@ -221,7 +221,9 @@ void BuildSteps(bool includeInputProbe) {
 		return false;
 	} });
 	steps.push_back({ L"Orbit horizon decoded", []() {
-		auto image = dynamic_cast<Windows::UI::Xaml::Media::Imaging::BitmapImage^>(Named<Image>("OrbitHorizon")->Source);
+		auto horizon = dynamic_cast<Image^>(Named<OrbitSky>("Backdrop")->FindName("OrbitHorizon"));
+		if (horizon == nullptr) throw ref new FailureException("Missing Orbit artwork");
+		auto image = dynamic_cast<Windows::UI::Xaml::Media::Imaging::BitmapImage^>(horizon->Source);
 		return image != nullptr && image->PixelWidth > 0 && image->PixelHeight > 0;
 	}, true });
 	Check(L"Picker initial focus and layout", CheckPickerLayout);
@@ -305,6 +307,10 @@ void BuildSteps(bool includeInputProbe) {
 		if (Named<Grid>("CalibrationFrame")->Visibility != Visibility::Visible)
 			throw ref new FailureException("Display settings did not show calibration");
 	});
+	Check(L"Display option and position", []() {
+		if (!OrbitInput::HasFocusIn(Named<ComboBox>("UiScaleSelector")) || Named<TextBlock>("RowCount")->Text != L"1 / 4")
+			throw ref new FailureException("Display did not select the interface size row");
+	});
 	Section(L"InputSectionButton", L"InputPanel");
 	Check(L"Input calibration hidden", []() {
 		if (Named<Grid>("CalibrationFrame")->Visibility != Visibility::Collapsed)
@@ -346,6 +352,24 @@ void BuildSteps(bool includeInputProbe) {
 	Action(L"Open host settings", []() { Invoke("settingsNavButton"); });
 	Page<HostSettingsPage>(L"Host settings loaded");
 	Check(L"PC settings clock", CheckClock);
+	Check(L"Orbit video focus", []() {
+		if (!OrbitInput::HasFocusIn(Named<ComboBox>("ResolutionSelector"))
+			|| Named<TextBlock>("RowCount")->Text != L"2 / 12"
+			|| Named<TextBlock>("HelpText")->Text->IsEmpty()
+			|| Named<Border>("StreamUnderline")->Visibility != Visibility::Visible)
+			throw ref new FailureException("Video settings did not open with resolution selected");
+	});
+	Check(L"Back returns to Video", []() {
+		auto section = Named<Button>("VideoSectionButton");
+		if (!OrbitSettings::BackFromOptions(Named<ScrollViewer>("ContentScroll"), section)
+			|| !OrbitInput::HasFocusIn(section))
+			throw ref new FailureException("Back did not focus the section");
+	});
+	Action(L"Re-enter Video", []() { Invoke("VideoSectionButton"); });
+	Check(L"Video remembers Resolution", []() {
+		if (!OrbitInput::HasFocusIn(Named<ComboBox>("ResolutionSelector")))
+			throw ref new FailureException("Video forgot the focused option");
+	});
 	Dropdown(L"ResolutionSelector");
 	Dropdown(L"FPSSelector");
 	Dropdown(L"PacketSizeSelector");
@@ -359,33 +383,41 @@ void BuildSteps(bool includeInputProbe) {
 	Action(L"Record settings navigation depth", []() { settingsBackStackDepth = frame->BackStackDepth; });
 	Section(L"GlobalSettingsOption", L"AppSettingsPanel");
 	Page<HostSettingsPage>(L"App settings stay on host settings page");
-	Check(L"Inline app settings groups and focus", []() {
-		if (frame->BackStackDepth != settingsBackStackDepth || Named<TextBlock>("SectionTitle")->Text != L"App settings")
-			throw ref new FailureException("App settings navigated away from the current section");
+	Check(L"App tab navigation and focus", []() {
+		if (frame->BackStackDepth != settingsBackStackDepth || Named<Grid>("StreamBody")->Visibility != Visibility::Collapsed
+			|| Named<Border>("AppUnderline")->Visibility != Visibility::Visible)
+			throw ref new FailureException("App tab did not replace the stream controls in place");
 		auto settings = Named<AppSettingsControl>("AppSettingsPanel");
-		for (auto name : { L"GeneralPanel", L"DisplayPanel", L"InputPanel" }) {
-			if (safe_cast<FrameworkElement^>(settings->FindName(ref new String(name)))->Visibility != Visibility::Visible)
-				throw ref new FailureException("Inline app settings group is hidden");
-		}
-		for (auto name : { L"HostSelector", L"UiScaleSelector", L"KeyboardLayoutSelector" }) {
-			auto control = safe_cast<Control^>(settings->FindName(ref new String(name)));
-			if (dynamic_cast<Button^>(control->XYFocusLeft) != Named<Button>("GlobalSettingsOption"))
-				throw ref new FailureException("Inline app settings focus does not return to its section");
-		}
+		auto verifySection = [settings](String^ controlName, String^ sectionName) {
+			auto control = safe_cast<Control^>(settings->FindName(controlName));
+			auto section = safe_cast<Button^>(settings->FindName(sectionName));
+			if (dynamic_cast<Button^>(control->XYFocusLeft) != section)
+				throw ref new FailureException("App option focus does not return to its own section");
+		};
+		verifySection("HostSelector", "GeneralSectionButton");
+		verifySection("UiScaleSelector", "DisplaySectionButton");
+		verifySection("KeyboardLayoutSelector", "InputSectionButton");
 	});
 	Dropdown(L"HostSelector");
+	Section(L"DisplaySectionButton", L"DisplayPanel");
 	Dropdown(L"UiScaleSelector");
 	Check(L"Inline display calibration visible", []() {
 		if (Named<Grid>("CalibrationFrame")->Visibility != Visibility::Visible)
 			throw ref new FailureException("Inline display settings did not show calibration");
 	});
+	Section(L"InputSectionButton", L"InputPanel");
 	Dropdown(L"KeyboardLayoutSelector");
 	Check(L"Inline input calibration hidden", []() {
 		if (Named<Grid>("CalibrationFrame")->Visibility != Visibility::Collapsed)
 			throw ref new FailureException("Calibration remained over input settings");
 	});
+	Section(L"settingsNavButton", L"StreamBody");
+	Check(L"Stream tab remembers General", []() {
+		if (Named<TextBlock>("SectionTitle")->Text != L"General" || Named<StackPanel>("GeneralPanel")->Visibility != Visibility::Visible)
+			throw ref new FailureException("Switching tabs lost the selected stream section");
+	});
 	Section(L"VideoSectionButton", L"VideoPanel");
-	Check(L"Inline app settings close as a section", []() {
+	Check(L"App settings hidden on Stream tab", []() {
 		if (Named<AppSettingsControl>("AppSettingsPanel")->Visibility != Visibility::Collapsed)
 			throw ref new FailureException("App settings remained over the video settings");
 	});

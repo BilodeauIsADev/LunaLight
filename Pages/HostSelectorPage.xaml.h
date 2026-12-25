@@ -9,6 +9,7 @@
 #include "pch.h"
 // clang-format on
 #include "Common/DeviceWatcherHelper.h"
+#include "Common/OrbitSky.xaml.h"
 #include "Pages/HostSelectorPage.g.h"
 #include "State/ApplicationState.h"
 
@@ -94,8 +95,6 @@ namespace moonlight_xbox_dx {
 		void UpdateHints();
 
 		void Page_GotFocus(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-		void Page_Loaded(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-		void Page_Unloaded(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 
 		void OnDeviceAdded(Windows::Devices::Enumeration::DeviceWatcher^ sender, Windows::Devices::Enumeration::DeviceInformation^ info);
 		void OnDeviceUpdated(Windows::Devices::Enumeration::DeviceWatcher^ sender, Windows::Devices::Enumeration::DeviceInformationUpdate^ info);

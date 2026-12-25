@@ -582,6 +582,9 @@
     <ClInclude Include="Common\OrbitUiScale.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Common\OrbitSettings.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="Common\DeviceWatcherHelper.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -904,6 +907,7 @@
     <Page Include="Pages\HostSelectorPage.xaml" />
     <Page Include="Pages\HostSettingsPage.xaml" />
     <Page Include="Common\AppSettingsControl.xaml" />
+    <Page Include="Common\OrbitSky.xaml" />
     <Page Include="Pages\MoonlightSettings.xaml" />
     <Page Include="Pages\StreamPage.xaml" />
     <Page Include="KeyboardControl.xaml" />

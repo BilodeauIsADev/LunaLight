@@ -464,6 +464,7 @@
     <ClInclude Include="Common\OrbitRecents.h" />
     <ClInclude Include="Common\OrbitClock.h" />
     <ClInclude Include="Common\OrbitUiScale.h" />
+    <ClInclude Include="Common\OrbitSettings.h" />
     <ClInclude Include="Common\DeviceWatcherHelper.h" />
     <ClInclude Include="Common\imconfig.moonlight.h" />
     <ClInclude Include="Common\TextConsole.h" />
@@ -507,6 +508,9 @@
     </ClInclude>
     <ClInclude Include="Common\AppSettingsControl.xaml.h">
       <DependentUpon>Common\AppSettingsControl.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Common\OrbitSky.xaml.h">
+      <DependentUpon>Common\OrbitSky.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Pages\MoonlightSettings.xaml.h">
       <DependentUpon>Pages\MoonlightSettings.xaml</DependentUpon>
@@ -683,6 +687,9 @@
     </ClCompile>
     <ClCompile Include="Common\AppSettingsControl.xaml.cpp">
       <DependentUpon>Common\AppSettingsControl.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Common\OrbitSky.xaml.cpp">
+      <DependentUpon>Common\OrbitSky.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\MoonlightSettings.xaml.cpp">
       <DependentUpon>Pages\MoonlightSettings.xaml</DependentUpon>
@@ -870,6 +877,7 @@
     </Page>
     <Page Include="Pages\StreamPage.xaml" />
     <Page Include="Common\AppSettingsControl.xaml" />
+    <Page Include="Common\OrbitSky.xaml" />
     <Page Include="Common\ModalDialog.xaml" />
   </ItemGroup>
   <ItemGroup>

@@ -4,7 +4,7 @@
 //
 
 #include "pch.h"
-#include "Common/OrbitInput.h"
+#include "Common/OrbitSettings.h"
 #include "HostSettingsPage.xaml.h"
 #include "Common/OrbitUiScale.h"
 #include "Common/OrbitClock.h"
@@ -36,8 +36,7 @@ HostSettingsPage::HostSettingsPage()
 	InitializeComponent();
 	AttachUiScale(this, ScaledRoot);
 	AttachClock(ClockText);
-	AppSettingsPanel->ShowSection(-1, GlobalSettingsOption, CalibrationFrame);
-	GlobalSettingsOption->XYFocusRight = AppSettingsPanel->SectionFocusTarget(0);
+	m_activeSection = VideoSectionButton;
 	Windows::UI::ViewManagement::ApplicationView::GetForCurrentView()->SetDesiredBoundsMode(Windows::UI::ViewManagement::ApplicationViewBoundsMode::UseCoreWindow);
 	this->Loaded += ref new Windows::UI::Xaml::RoutedEventHandler(this, &HostSettingsPage::OnLoaded);
 	this->Unloaded += ref new Windows::UI::Xaml::RoutedEventHandler(this, &HostSettingsPage::OnUnloaded);
@@ -50,6 +49,8 @@ void HostSettingsPage::OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEv
 	GAMING_DEVICE_MODEL_INFORMATION info = {};
 	GetGamingDeviceModelInformation(&info);
 	host = mhost;
+	HostStatus->Text = host->Connected ? L"Online" : L"Offline";
+	if (!host->Connected) HostDot->Fill = OrbitSettings::BrushFor("OrbitTextSecondaryBrush");
 	AvailableResolutions->Append(ref new ScreenResolution(1280, 720));
 	AvailableResolutions->Append(ref new ScreenResolution(1920, 1080));
 	//No 4K for Old Xbox One
@@ -181,19 +182,19 @@ void HostSettingsPage::OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEv
 		if (!has4K) {
 			// HDR4KNote (not at 4K)
 			EnableHDRCheckbox->IsEnabled = false;
-			EnableHDRCheckbox->IsChecked = false;
+			EnableHDRCheckbox->IsOn = false;
 			HDR4KNote->Visibility = Windows::UI::Xaml::Visibility::Visible;
 			HDRNotAvailNote->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 			EnableHDRCheckbox->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 		} else if (!hasHDR) {
 			// HDRNotAvailNote (no HDR modes)
 			EnableHDRCheckbox->IsEnabled = false;
-			EnableHDRCheckbox->IsChecked = false;
+			EnableHDRCheckbox->IsOn = false;
 			HDR4KNote->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 			HDRNotAvailNote->Visibility = Windows::UI::Xaml::Visibility::Visible;
 			EnableHDRCheckbox->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 		} else {
-			// EnableHDRCheckboxDesc (explain 10-bit vs 8-bit)
+			// HDR is available.
 			EnableHDRCheckbox->IsEnabled = true;
 			HDR4KNote->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 			HDRNotAvailNote->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
@@ -227,10 +228,9 @@ void HostSettingsPage::OnBackRequested(Platform::Object^ e, Windows::UI::Core::B
 	// suspended if unhandled
 	args->Handled = true;
 	// B steps out of the options to the section list before leaving the page
-	if (m_activeSection != nullptr && (OrbitInput::HasFocusIn(ContentScroll) || OrbitInput::HasFocusIn(AppSettingsPanel))) {
-		m_activeSection->Focus(Windows::UI::Xaml::FocusState::Keyboard);
-		return;
-	}
+	const bool app = AppSettingsPanel->Visibility == Windows::UI::Xaml::Visibility::Visible;
+	if (OrbitSettings::BackFromOptions(app ? AppSettingsPanel->Options() : ContentScroll,
+		app ? AppSettingsPanel->ActiveSection() : m_activeSection)) return;
 	GetApplicationState()->UpdateFile();
 	this->Frame->GoBack();
 }
@@ -277,14 +277,6 @@ void HostSettingsPage::FramePacing_SelectionChanged(Platform::Object^ sender, Wi
 {
 	auto selectedFramePacing = AvailableFramePacing->GetAt(this->FramePacingComboBox->SelectedIndex);
 
-	if (selectedFramePacing == "Immediate") {
-		FramePacingImmediateDesc->Visibility = Windows::UI::Xaml::Visibility::Visible;
-		FramePacingDisplayLockedDesc->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-	} else {
-		FramePacingImmediateDesc->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-		FramePacingDisplayLockedDesc->Visibility = Windows::UI::Xaml::Visibility::Visible;
-	}
-
 	host->FramePacing = selectedFramePacing;
 }
 
@@ -293,8 +285,6 @@ void HostSettingsPage::PacketSizeSelector_SelectionChanged(Platform::Object^ sen
 	if (host == nullptr || e->AddedItems->Size == 0) return;
 	int selectedPacketSize = (int)e->AddedItems->GetAt(0);
 
-	PacketSize1392Desc->Visibility = selectedPacketSize == 1392 ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
-	PacketSize1024Desc->Visibility = selectedPacketSize == 1024 ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	host->PacketSize = selectedPacketSize;
 }
 
@@ -357,7 +347,7 @@ void HostSettingsPage::PresetSelector_SelectionChanged(Platform::Object^ sender,
 	ShowBitrate();
 
 	Platform::String^ names[] = { L"Best quality", L"Balanced", L"Low latency" };
-	PresetNote->Text = L"Applied " + names[index] + L". You can still change each option below.";
+	HelpText->Text = L"Applied " + names[index] + L". You can still change each option below.";
 	// Back to the placeholder: the rows below stay the truth once any is changed
 	Platform::WeakReference weakThis(this);
 	Dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Normal, ref new Windows::UI::Core::DispatchedHandler([weakThis]() {
@@ -377,7 +367,8 @@ void HostSettingsPage::OnLoaded(Platform::Object^ sender, Windows::UI::Xaml::Rou
 {
 	auto navigation = Windows::UI::Core::SystemNavigationManager::GetForCurrentView();
 	m_back_cookie = navigation->BackRequested += ref new EventHandler<BackRequestedEventArgs^>(this, &HostSettingsPage::OnBackRequested);
-	VideoSectionButton->Focus(Windows::UI::Xaml::FocusState::Programmatic);
+	SectionButton_GotFocus(VideoSectionButton, nullptr);
+	ResolutionSelector->Focus(Windows::UI::Xaml::FocusState::Keyboard);
 }
 
 void HostSettingsPage::CodecComboBox_SelectionChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e)
@@ -391,77 +382,60 @@ void HostSettingsPage::CodecComboBox_SelectionChanged(Platform::Object^ sender, 
 		ShowBitrate();
 	}
 
-	if (selectedCodec == "PyroWave 4:2:0" || selectedCodec == "PyroWave 4:4:4") {
-		CodecDescPyroWave->Visibility = Windows::UI::Xaml::Visibility::Visible;
-		CodecDesc->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-	} else {
-		CodecDescPyroWave->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-		CodecDesc->Visibility = Windows::UI::Xaml::Visibility::Visible;
-	}
-
+	Platform::String^ description = selectedCodec == "PyroWave 4:2:0" || selectedCodec == "PyroWave 4:4:4"
+		? L"Use a wired network with at least 500 Mbps and a 1 Gbps host adapter."
+		: L"HEVC supports 4K and HDR. H.264 is limited to 1080p at 60 FPS in SDR.";
+	CodecRow->Tag = description;
+	if (m_focusedRow == CodecRow) HelpText->Text = description;
 	host->VideoCodec = selectedCodec;
 }
 
-void HostSettingsPage::SectionButton_GotFocus(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e)
+void HostSettingsPage::Tab_Click(Platform::Object^ sender, RoutedEventArgs^)
 {
-	auto selected = dynamic_cast<Button^>(sender);
-	if (selected == nullptr) return;
-	m_activeSection = selected;
-	Button^ buttons[] = { VideoSectionButton, AudioSectionButton, OverlaySectionButton, GeneralSectionButton, GlobalSettingsOption };
-	FrameworkElement^ panels[] = { VideoPanel, AudioPanel, OverlayPanel, GeneralPanel, AppSettingsPanel };
-	Platform::String^ titles[] = { L"Video", L"Audio", L"Overlay & stats", L"General", L"App settings" };
-	for (int i = 0; i < 5; i++) {
-		if (buttons[i] == selected) {
-			bool changed = panels[i]->Visibility != Windows::UI::Xaml::Visibility::Visible;
-			for (int j = 0; j < 5; j++) {
-				panels[j]->Visibility = i == j ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
-				if (i == j) {
-					buttons[j]->Background = safe_cast<Brush^>(Application::Current->Resources->Lookup("OrbitSurfaceStrongBrush"));
-					buttons[j]->Foreground = safe_cast<Brush^>(Application::Current->Resources->Lookup("OrbitTextBrush"));
-				} else {
-					buttons[j]->ClearValue(Control::BackgroundProperty);
-					buttons[j]->ClearValue(Control::ForegroundProperty);
-				}
-			}
-			SectionTitle->Text = titles[i];
-			ContentScroll->Visibility = selected == GlobalSettingsOption ? Windows::UI::Xaml::Visibility::Collapsed : Windows::UI::Xaml::Visibility::Visible;
-			CalibrationFrame->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-			if (selected == GlobalSettingsOption) AppSettingsPanel->ShowSection(-1, GlobalSettingsOption, CalibrationFrame);
-			if (changed) ContentScroll->ChangeView(nullptr, 0.0, nullptr);
-			break;
-		}
+	const bool app = safe_cast<Button^>(sender) == GlobalSettingsOption;
+	const auto visible = Windows::UI::Xaml::Visibility::Visible;
+	const auto collapsed = Windows::UI::Xaml::Visibility::Collapsed;
+	StreamBody->Visibility = app ? collapsed : visible;
+	StreamUnderline->Visibility = StreamBody->Visibility;
+	AppSettingsPanel->Visibility = app ? visible : collapsed;
+	AppUnderline->Visibility = AppSettingsPanel->Visibility;
+	auto active = app ? GlobalSettingsOption : settingsNavButton;
+	auto inactive = app ? settingsNavButton : GlobalSettingsOption;
+	active->Foreground = OrbitSettings::BrushFor("OrbitTextBrush");
+	inactive->ClearValue(Control::ForegroundProperty);
+	if (app) {
+		AppSettingsPanel->Activate(CalibrationFrame);
+	} else {
+		CalibrationFrame->Visibility = collapsed;
+		m_activeSection->Focus(Windows::UI::Xaml::FocusState::Keyboard);
 	}
 }
 
-// A on a section opens its options, as the Select hint promises
-void HostSettingsPage::SectionButton_Click(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e)
+void HostSettingsPage::SectionButton_GotFocus(Platform::Object^ sender, RoutedEventArgs^)
+{
+	OrbitSettings::ClearHighlight(m_focusedRow);
+	m_focusedRow = nullptr;
+	m_activeSection = safe_cast<Button^>(sender);
+	OrbitSettings::Section sections[] = {
+		{ VideoSectionButton, VideoPanel, L"Video", L"Choose a preset or tune picture quality and latency for this PC." },
+		{ AudioSectionButton, AudioPanel, L"Audio", L"Set up speaker channels, host playback and buffering." },
+		{ OverlaySectionButton, OverlayPanel, L"Overlay & stats", L"Choose which performance details appear during a stream." },
+		{ GeneralSectionButton, GeneralPanel, L"General", L"Choose what opens when you connect to this PC." }
+	};
+	OrbitSettings::Show(m_activeSection, sections, ContentScroll, SectionTitle, RowCount, HelpText, ActionText);
+}
+
+void HostSettingsPage::SectionButton_Click(Platform::Object^ sender, RoutedEventArgs^ e)
 {
 	SectionButton_GotFocus(sender, e);
-	auto target = dynamic_cast<Control^>(safe_cast<Button^>(sender)->XYFocusRight);
-	if (target != nullptr) target->Focus(Windows::UI::Xaml::FocusState::Keyboard);
+	OrbitSettings::Enter(m_activeSection, ContentScroll);
 }
 
-// Light the row holding focus, like AppSettingsControl's cards. Dropdown items
-// live in a popup outside the page, so leave it on meanwhile.
-void HostSettingsPage::Page_GotFocus(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e)
+void HostSettingsPage::Option_GotFocus(Platform::Object^ sender, RoutedEventArgs^ e)
 {
-	if (OrbitInput::HasOpenPopup()) return;
-	Border^ row = nullptr;
-	for (auto node = dynamic_cast<DependencyObject^>(e->OriginalSource); node != nullptr && row == nullptr; node = VisualTreeHelper::GetParent(node)) {
-		auto parent = VisualTreeHelper::GetParent(node);
-		if (parent == VideoPanel || parent == AudioPanel || parent == OverlayPanel || parent == GeneralPanel) row = dynamic_cast<Border^>(node);
-	}
-	if (row != nullptr) OrbitInput::RememberSectionRow(e->OriginalSource);
-	if (row == m_focusedRow) return;
-	if (m_focusedRow != nullptr) {
-		m_focusedRow->ClearValue(Border::BackgroundProperty);
-		m_focusedRow->ClearValue(Border::BorderBrushProperty);
-	}
-	m_focusedRow = row;
-	if (row != nullptr) {
-		row->Background = safe_cast<Brush^>(Resources->Lookup("SettingsRowFocusedBrush"));
-		row->BorderBrush = safe_cast<Brush^>(Resources->Lookup("SettingsRowFocusedBorderBrush"));
-	}
+	OrbitSettings::ClearHighlight(m_focusedRow);
+	m_focusedRow = safe_cast<Border^>(sender);
+	OrbitSettings::Highlight(m_focusedRow, e->OriginalSource, RowCount, HelpText, ActionText);
 }
 
 void HostSettingsPage::OnUnloaded(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e)
@@ -538,7 +512,10 @@ int HostSettingsPage::getDefaultBitrate(int width, int height, int fps, Platform
 }
 
 void HostSettingsPage::Page_PreviewKeyDown(Platform::Object^ sender, Windows::UI::Xaml::Input::KeyRoutedEventArgs^ e) {
-	if (OrbitInput::HandleBumpers(e, 2, nullptr, backButton, settingsNavButton)) return;
-	if (OrbitInput::HandleTabBarVertical(e, { backButton, settingsNavButton }, [this]() -> Control^ { return m_activeSection; })) return;
-	if (OrbitInput::HandleListVertical(e, ContentScroll) || OrbitInput::HandleListVertical(e, AppSettingsPanel)) return;
+	const bool app = AppSettingsPanel->Visibility == Windows::UI::Xaml::Visibility::Visible;
+	if (OrbitInput::HandleBumpers(e, app ? 2 : 1, nullptr, settingsNavButton, GlobalSettingsOption)) return;
+	if (OrbitInput::HandleTabBarVertical(e, { settingsNavButton, GlobalSettingsOption }, [this, app]() -> Control^ {
+		return app ? AppSettingsPanel->ActiveSection() : m_activeSection;
+	})) return;
+	OrbitInput::HandleListVertical(e, app ? AppSettingsPanel->Options() : ContentScroll);
 }

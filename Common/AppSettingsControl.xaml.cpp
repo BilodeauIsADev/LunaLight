@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "AppSettingsControl.xaml.h"
-#include "Common/OrbitInput.h"
+#include "Common/OrbitSettings.h"
+#include <gamingdeviceinformation.h>
 #include "MoonlightWelcome.xaml.h"
 #include "Utils.hpp"
 #include "Keyboard/KeyboardCommon.h"
@@ -16,7 +17,16 @@ AppSettingsControl::AppSettingsControl() : m_calibrationFrame(nullptr)
 	InitializeComponent();
 	// Interface size: 100, 90, 80 in list order
 	UiScaleSelector->SelectedIndex = state->UiScale == 100 ? 0 : state->UiScale == 80 ? 2 : 1;
-	HookCards();
+	m_activeSection = GeneralSectionButton;
+	GAMING_DEVICE_MODEL_INFORMATION info = {};
+	GetGamingDeviceModelInformation(&info);
+	switch (info.deviceId) {
+	case GAMING_DEVICE_DEVICE_ID_XBOX_SERIES_S: ConsoleName->Text = "Xbox Series S"; break;
+	case GAMING_DEVICE_DEVICE_ID_XBOX_SERIES_X: ConsoleName->Text = "Xbox Series X"; break;
+	case GAMING_DEVICE_DEVICE_ID_XBOX_ONE: ConsoleName->Text = "Xbox One"; break;
+	case GAMING_DEVICE_DEVICE_ID_XBOX_ONE_S: ConsoleName->Text = "Xbox One S"; break;
+	case GAMING_DEVICE_DEVICE_ID_XBOX_ONE_X: ConsoleName->Text = "Xbox One X"; break;
+	}
 	auto item = ref new ComboBoxItem();
 	item->Content = "Don't autoconnect";
 	item->DataContext = "";
@@ -68,56 +78,6 @@ void AppSettingsControl::LayoutSelector_SelectionChanged(Platform::Object^ sende
 	state->KeyboardLayout = s;
 }
 
-void AppSettingsControl::HookCards() {
-	// Weak page reference: the cards live in this page's tree
-	Platform::WeakReference weakThis(this);
-	StackPanel^ panels[] = { GeneralPanel, DisplayPanel, InputPanel };
-	for (auto panel : panels) {
-		const bool display = panel == DisplayPanel;
-		for (UIElement^ child : panel->Children) {
-			auto card = dynamic_cast<Border^>(child);
-			if (card == nullptr) continue;
-			card->GotFocus += ref new RoutedEventHandler([weakThis, display](Platform::Object^ sender, RoutedEventArgs^) {
-				auto page = weakThis.Resolve<AppSettingsControl>();
-				if (page == nullptr) return;
-				page->HighlightCard(dynamic_cast<Border^>(sender));
-				// A ComboBox can already have its popup open when focus reaches this card.
-				auto calibration = page->m_calibrationFrame.Resolve<FrameworkElement>();
-				if (calibration != nullptr && page->m_section == -1)
-					calibration->Visibility = display ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
-			});
-		}
-	}
-	// Focus outside an option card turns its highlight off.
-	// Dropdown items live in a popup outside the page, so leave it on meanwhile.
-	this->GotFocus += ref new RoutedEventHandler([weakThis](Platform::Object^, RoutedEventArgs^ e) {
-		auto page = weakThis.Resolve<AppSettingsControl>();
-		if (page == nullptr || OrbitInput::HasOpenPopup()) return;
-		OrbitInput::RememberSectionRow(e->OriginalSource);
-		StackPanel^ panels[] = { page->GeneralPanel, page->DisplayPanel, page->InputPanel };
-		for (auto node = dynamic_cast<DependencyObject^>(e->OriginalSource); node != nullptr; node = VisualTreeHelper::GetParent(node)) {
-			auto parent = VisualTreeHelper::GetParent(node);
-			for (auto panel : panels) {
-				if (parent == panel && dynamic_cast<Border^>(node) != nullptr) return;
-			}
-		}
-		page->HighlightCard(nullptr);
-	});
-}
-
-void AppSettingsControl::HighlightCard(Border^ card) {
-	if (card == m_focusedCard) return;
-	if (m_focusedCard != nullptr) {
-		m_focusedCard->ClearValue(Border::BackgroundProperty);
-		m_focusedCard->ClearValue(Border::BorderBrushProperty);
-	}
-	m_focusedCard = card;
-	if (card != nullptr) {
-		card->Background = safe_cast<Brush^>(Resources->Lookup("SettingsCardFocusedBrush"));
-		card->BorderBrush = safe_cast<Brush^>(Resources->Lookup("SettingsCardFocusedBorderBrush"));
-	}
-}
-
 void AppSettingsControl::UiScaleSelector_SelectionChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e) {
 	auto item = dynamic_cast<ComboBoxItem^>(UiScaleSelector->SelectedItem);
 	if (item == nullptr || state == nullptr) return;
@@ -134,28 +94,38 @@ void AppSettingsControl::WelcomeButton_Click(Platform::Object^ sender, RoutedEve
 	if (frame != nullptr) frame->Navigate(Windows::UI::Xaml::Interop::TypeName(MoonlightWelcome::typeid));
 }
 
-Control^ AppSettingsControl::SectionFocusTarget(int section)
+void AppSettingsControl::Activate(FrameworkElement^ calibrationFrame)
 {
-	Control^ controls[] = { HostSelector, UiScaleSelector, MouseSensitivitySlider };
-	return controls[section];
+	m_calibrationFrame = Platform::WeakReference(calibrationFrame);
+	SectionButton_GotFocus(m_activeSection, nullptr);
+	m_activeSection->Focus(Windows::UI::Xaml::FocusState::Keyboard);
 }
 
-void AppSettingsControl::ShowSection(int section, Control^ returnTarget, FrameworkElement^ calibrationFrame)
+void AppSettingsControl::SectionButton_GotFocus(Platform::Object^ sender, RoutedEventArgs^)
 {
-	bool changed = m_section != section;
-	m_section = section;
-	m_calibrationFrame = Platform::WeakReference(calibrationFrame);
-	StackPanel^ panels[] = { GeneralPanel, DisplayPanel, InputPanel };
-	TextBlock^ headings[] = { GeneralHeading, DisplayHeading, InputHeading };
-	for (int i = 0; i < 3; ++i) {
-		panels[i]->Visibility = section == -1 || section == i ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
-		headings[i]->Visibility = section == -1 ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
-	}
-	Control^ controls[] = { HostSelector, WelcomeButton, NavigationSoundsToggle, UiScaleSelector,
-		ScreenMarginHeightSlider, ScreenMarginWidthSlider, MenuSafeAreaToggle,
-		MouseSensitivitySlider, KeyboardEnable, KeyboardLayoutSelector };
-	for (auto control : controls) control->XYFocusLeft = returnTarget;
-	calibrationFrame->Visibility = section == 1 ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
-	HighlightCard(nullptr);
-	if (changed) ContentScroll->ChangeView(nullptr, 0.0, nullptr);
+	OrbitSettings::ClearHighlight(m_focusedRow);
+	m_focusedRow = nullptr;
+	m_activeSection = safe_cast<Button^>(sender);
+	OrbitSettings::Section sections[] = {
+		{ GeneralSectionButton, GeneralPanel, L"General", L"Choose how Lunalight starts and sounds on this console." },
+		{ DisplaySectionButton, DisplayPanel, L"Display", L"Adjust the interface size and use the corner marks to check your screen margins." },
+		{ InputSectionButton, InputPanel, L"Input", L"Adjust mouse sensitivity and keyboard preferences." }
+	};
+	OrbitSettings::Show(m_activeSection, sections, ContentScroll, SectionTitle, RowCount, HelpText, ActionText);
+	auto calibration = m_calibrationFrame.Resolve<FrameworkElement>();
+	if (calibration != nullptr)
+		calibration->Visibility = m_activeSection == DisplaySectionButton ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+}
+
+void AppSettingsControl::SectionButton_Click(Platform::Object^ sender, RoutedEventArgs^ e)
+{
+	SectionButton_GotFocus(sender, e);
+	OrbitSettings::Enter(m_activeSection, ContentScroll);
+}
+
+void AppSettingsControl::Option_GotFocus(Platform::Object^ sender, RoutedEventArgs^ e)
+{
+	OrbitSettings::ClearHighlight(m_focusedRow);
+	m_focusedRow = safe_cast<Border^>(sender);
+	OrbitSettings::Highlight(m_focusedRow, e->OriginalSource, RowCount, HelpText, ActionText);
 }
