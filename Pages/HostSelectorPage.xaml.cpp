@@ -6,6 +6,7 @@
 // clang-format off
 #include "pch.h"
 #include "Common/OrbitInput.h"
+#include "tests/OrbitUiSmokeTests.h"
 // clang-format on
 #include "HostSelectorPage.xaml.h"
 #include "Common/OrbitUiScale.h"
@@ -316,6 +317,12 @@ void HostSelectorPage::OnStateLoaded() {
 	concurrency::when_all(checks.begin(), checks.end()).then([this]() {
 		waitingForAutoConnect = false;
 		if (this->Frame == nullptr || this->Frame->Content != this) return;
+#if defined(ORBIT_UI_TESTS)
+		if (OrbitUiSmokeActive()) {
+			TryFocusInitialHost();
+			return;
+		}
+#endif
 		if (!state->autostartInstance.empty()) {
 			auto instance = Utils::StringFromStdString(state->autostartInstance);
 			for (auto host : state->SavedHosts) {

@@ -120,15 +120,19 @@ the runner. On an Xbox with a paired online host, upload an empty
 The runner consumes that request and writes flushed UTF-16LE checkpoints to
 `LocalState/orbit-ui-smoke.log`. It uses the actual pages, button automation,
 dropdowns, Add host dialog, progress dialog, action menus, and rapid shelf focus,
-then repeats Library/Hosts/Settings navigation three times. It stops at the first
-failure and leaves the last checkpoint available if a later XAML event crashes.
+then repeats Library/Hosts/Settings navigation three times. Independent checks
+report failures and continue, with a failure count at the end. A failed
+prerequisite such as a missing page or open dialog stops the run. The last
+checkpoint stays available if a later XAML event crashes.
 It checks the picker hints and top-bar clocks, and opens the Library directly
 without triggering a PC's autostart game. It does not change dropdown selections
 or start a game. It opens the local PIN prompt, checks masked input and validation,
-then cancels it and verifies that the field is cleared. If the paired host advertises
-Remote Input, it also establishes that connection and cancels synchronously on
-readiness, before any lock-screen key or PIN digit is sent. It checks connection
-cleanup and erasure of the temporary fixture. Controller button routing,
+then cancels it and verifies that the field is cleared. The request file and
+`orbit-ui-smoke` launch argument skip PC autoconnect and Remote Input connections.
+Only the explicit `orbit-ui-smoke-input` launch argument adds a live Remote
+Input check if the host advertises it. That check cancels synchronously on
+readiness before sending keys and checks cleanup and temporary fixture erasure.
+Controller button routing,
 streaming, and the system reduced-motion setting still require console checks.
 
 The wake/sign-in tests cover three consecutive responses, service flapping,

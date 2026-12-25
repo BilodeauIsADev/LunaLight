@@ -22,10 +22,11 @@ using namespace Windows::UI::Xaml::Automation::Peers;
 using namespace Windows::UI::Xaml::Automation::Provider;
 
 namespace {
-struct Step { std::wstring name; std::function<bool()> run; };
+struct Step { std::wstring name; std::function<bool()> run; bool independent; };
 std::vector<Step> steps;
 size_t currentStep;
 unsigned int waits;
+unsigned int failures;
 DispatcherTimer^ timer;
 Frame^ frame;
 uint64_t progressToken;
@@ -95,13 +96,19 @@ void Action(const wchar_t* name, std::function<void()> action) {
 	steps.push_back({ name, [action]() { action(); return true; } });
 }
 
+// A failed observation leaves the next action safe. Navigation and dialog
+// transitions still require their expected page or control before proceeding.
+void Check(const wchar_t* name, std::function<void()> check) {
+	steps.push_back({ name, [check]() { check(); return true; }, true });
+}
+
 template<typename T> void Page(const wchar_t* name) {
 	steps.push_back({ name, []() { return dynamic_cast<T^>(frame->Content) != nullptr; } });
 }
 
 void Section(const wchar_t* button, const wchar_t* panel) {
 	Action(button, [button]() { Invoke(ref new String(button)); });
-	Action(panel, [panel]() {
+	Check(panel, [panel]() {
 		if (Named<FrameworkElement>(ref new String(panel))->Visibility != Visibility::Visible)
 			throw ref new FailureException("Settings section did not become visible");
 	});
@@ -150,191 +157,7 @@ void Menu() {
 	});
 }
 
-void BuildSteps() {
-	Page<HostSelectorPage>(L"Hosts ready");
-	steps.push_back({ L"Paired online host ready", []() {
-		for (auto host : GetApplicationState()->SavedHosts) if (host->Connected && host->Paired) return true;
-		return false;
-	} });
-	Action(L"Open Library from picker", BrowseLibrary);
-	Page<AppPage>(L"Library loaded");
-	Action(L"Library clock", CheckClock);
-	steps.push_back({ L"Game list populated", []() { return Named<ItemsControl>("AllGamesList")->Items->Size > 0; } });
-	steps.push_back({ L"Featured game shown", []() {
-		return Named<Grid>("FeaturedRow")->Visibility == Visibility::Visible && Named<Button>("FeaturedTile")->Tag != nullptr;
-	} });
-	steps.push_back({ L"Ambient artwork presented or absent", []() {
-		// Settled once nothing is still decoding: no art, or art faded in
-		auto layers = Named<Grid>("AmbientLayers")->Children;
-		if (layers->Size == 0) return true;
-		for (UIElement^ child : layers) if (child->Opacity > 0) return true;
-		return false;
-	} });
-	Action(L"Check home shelf and enter All games", []() {
-		auto recent = Named<ItemsControl>("RecentTiles");
-		auto featured = Named<Button>("FeaturedTile");
-		featured->Focus(FocusState::Keyboard);
-		if (recent->Items->Size > 6 || Named<TextBlock>("ActionText")->Text->IsEmpty())
-			throw ref new FailureException("Invalid Library home shelf or missing launch action");
-		for (auto item : recent->Items) {
-			if (item == featured->Tag) throw ref new FailureException("Featured game repeated on home shelf");
-		}
-		Invoke("AllGamesButton");
-	});
-	steps.push_back({ L"All games paging controls shown", []() {
-		return Named<StackPanel>("PagingHints")->Visibility == Visibility::Visible &&
-			Named<StackPanel>("StreamProfile")->Visibility == Visibility::Collapsed;
-	} });
-	Action(L"Return to the featured game", []() { Invoke("libraryNavButton"); });
-	steps.push_back({ L"Home stream profile restored", []() {
-		return Named<StackPanel>("StreamProfile")->Visibility == Visibility::Visible &&
-			Named<Button>("FeaturedTile")->FocusState != FocusState::Unfocused;
-	} });
-	Action(L"Focus first shelf game", []() {
-		auto recent = Named<ItemsControl>("RecentTiles");
-		if (recent->Items->Size == 0) return;
-		std::vector<Control^> tiles;
-		OrbitInput::CollectFocusable(recent, tiles);
-		if (tiles.empty() || !tiles.front()->Focus(FocusState::Keyboard))
-			throw ref new FailureException("Cannot focus recent game");
-	});
-	steps.push_back({ L"Main action follows shelf focus", []() {
-		auto recent = Named<ItemsControl>("RecentTiles");
-		return recent->Items->Size == 0 || Named<Button>("FeaturedTile")->Tag == recent->Items->GetAt(0);
-	} });
-	Action(L"Open Hosts tab", []() { Invoke("hostsNavButton"); });
-	Page<HostSelectorPage>(L"Hosts after Library tab navigation");
-	Action(L"Cleanup unanimated control", []() { OrbitMotion::Stop(ref new Grid()); });
-	Action(L"Missing visual state request", []() {
-		if (VisualStateManager::GoToState(Named<Button>("AddHostCard"), "OrbitMissingState", true))
-			throw ref new FailureException("Missing visual state unexpectedly succeeded");
-	});
-	Action(L"Focus Add PC", []() { Named<Button>("AddHostCard")->Focus(FocusState::Keyboard); });
-	Action(L"Add PC hints", []() {
-		if (Named<TextBlock>("OpenHintText")->Text != L"Add PC"
-			|| Named<StackPanel>("HostOptionsHint")->Visibility != Visibility::Collapsed
-			|| Named<StackPanel>("WakeHint")->Visibility != Visibility::Collapsed)
-			throw ref new FailureException("Picker hints do not match Add PC");
-	});
-	Action(L"Open app settings", []() { Invoke("settingsNavButton"); });
-	Page<MoonlightSettings>(L"App settings loaded");
-	Action(L"App settings clock", CheckClock);
-	Dropdown(L"HostSelector");
-	Section(L"DisplaySectionButton", L"DisplayPanel");
-	Section(L"InputSectionButton", L"InputPanel");
-	Dropdown(L"KeyboardLayoutSelector");
-	Action(L"Return from app settings", []() { Invoke("backButton"); });
-	Page<HostSelectorPage>(L"Hosts after settings unload");
-	Action(L"Open Add host", []() { Invoke("AddHostCard"); });
-	Action(L"Cancel Add host", []() {
-		ContentDialog^ dialog = nullptr;
-		for (auto popup : VisualTreeHelper::GetOpenPopups(Window::Current)) {
-			dialog = FindDialog(popup->Child);
-			if (dialog != nullptr) break;
-		}
-		if (dialog == nullptr) throw ref new FailureException("Add host dialog did not open");
-		dialog->Hide();
-	});
-	Action(L"Show progress dialog", []() {
-		progressToken = ModalDialog::ShowProgressDialogToken("Closing app", "UI lifecycle test");
-	});
-	Action(L"Hide progress dialog", []() { ModalDialog::HideDialogByToken(progressToken); });
-	Menu();
-	Action(L"Reopen Library from picker", BrowseLibrary);
-	Page<AppPage>(L"Library reopened");
-	steps.push_back({ L"Grid repopulated", []() { return Named<ItemsControl>("AllGamesList")->Items->Size > 0; } });
-	Action(L"Browse artwork rapidly", []() {
-		auto list = Named<ItemsControl>("AllGamesList");
-		list->UpdateLayout();
-		for (unsigned int i = 0; i < list->Items->Size && i < 8; ++i) {
-			auto container = list->ContainerFromIndex(static_cast<int>(i));
-			// The tile is the first child of the captioned template's panel
-			auto panel = container != nullptr && VisualTreeHelper::GetChildrenCount(container) > 0
-				? dynamic_cast<Panel^>(VisualTreeHelper::GetChild(container, 0)) : nullptr;
-			auto tile = panel != nullptr && panel->Children->Size > 0 ? dynamic_cast<Button^>(panel->Children->GetAt(0)) : nullptr;
-			if (tile != nullptr) tile->Focus(FocusState::Keyboard);
-		}
-	});
-	Menu();
-	Action(L"Open host settings", []() { Invoke("settingsNavButton"); });
-	Page<HostSettingsPage>(L"Host settings loaded");
-	Action(L"PC settings clock", CheckClock);
-	Dropdown(L"ResolutionSelector");
-	Dropdown(L"FPSSelector");
-	Dropdown(L"PacketSizeSelector");
-	Dropdown(L"CodecComboBox");
-	Section(L"AudioSectionButton", L"AudioPanel");
-	Dropdown(L"AudioConfigSelector");
-	Dropdown(L"AudioBuffersComboBox");
-	Section(L"OverlaySectionButton", L"OverlayPanel");
-	Section(L"GeneralSectionButton", L"GeneralPanel");
-	Dropdown(L"AutoStartSelector");
-	Action(L"Record settings navigation depth", []() { settingsBackStackDepth = frame->BackStackDepth; });
-	Section(L"GlobalSettingsOption", L"AppSettingsPanel");
-	Page<HostSettingsPage>(L"App settings stay on host settings page");
-	Action(L"Inline app settings groups and focus", []() {
-		if (frame->BackStackDepth != settingsBackStackDepth || Named<TextBlock>("SectionTitle")->Text != L"App settings")
-			throw ref new FailureException("App settings navigated away from the current section");
-		auto settings = Named<AppSettingsControl>("AppSettingsPanel");
-		for (auto name : { L"GeneralPanel", L"DisplayPanel", L"InputPanel" }) {
-			if (safe_cast<FrameworkElement^>(settings->FindName(ref new String(name)))->Visibility != Visibility::Visible)
-				throw ref new FailureException("Inline app settings group is hidden");
-		}
-		for (auto name : { L"HostSelector", L"UiScaleSelector", L"KeyboardLayoutSelector" }) {
-			auto control = safe_cast<Control^>(settings->FindName(ref new String(name)));
-			if (dynamic_cast<Button^>(control->XYFocusLeft) != Named<Button>("GlobalSettingsOption"))
-				throw ref new FailureException("Inline app settings focus does not return to its section");
-		}
-	});
-	Dropdown(L"HostSelector");
-	Dropdown(L"UiScaleSelector");
-	Action(L"Inline display calibration visible", []() {
-		if (Named<Grid>("CalibrationFrame")->Visibility != Visibility::Visible)
-			throw ref new FailureException("Inline display settings did not show calibration");
-	});
-	Dropdown(L"KeyboardLayoutSelector");
-	Action(L"Inline input calibration hidden", []() {
-		if (Named<Grid>("CalibrationFrame")->Visibility != Visibility::Collapsed)
-			throw ref new FailureException("Calibration remained over input settings");
-	});
-	Section(L"VideoSectionButton", L"VideoPanel");
-	Action(L"Inline app settings close as a section", []() {
-		if (Named<AppSettingsControl>("AppSettingsPanel")->Visibility != Visibility::Collapsed)
-			throw ref new FailureException("App settings remained over the video settings");
-	});
-	Action(L"Return to Library", []() { Invoke("backButton"); });
-	Page<AppPage>(L"Library after host settings unload");
-	Action(L"Return to Hosts", []() { frame->GoBack(); });
-	Page<HostSelectorPage>(L"Hosts after Library unload");
-	Action(L"Open local PC PIN prompt", []() {
-		for (auto host : GetApplicationState()->SavedHosts) {
-			if (!host->Connected || !host->Paired) continue;
-			host->OpenSignInOnConnect = true;
-			if (!frame->Navigate(Windows::UI::Xaml::Interop::TypeName(AppPage::typeid), host))
-				throw ref new FailureException("PIN library navigation failed");
-			return;
-		}
-		throw ref new FailureException("No paired PC for PIN prompt");
-	});
-	steps.push_back({ L"Local PIN prompt is visible", []() { return CurrentDialog() != nullptr; } });
-	Action(L"Validate PIN prompt without sending any input", []() {
-		auto dialog = CurrentDialog();
-		auto panel = safe_cast<StackPanel^>(dialog->Content);
-		pinFieldUnderTest = safe_cast<PasswordBox^>(panel->Children->GetAt(1));
-		if (pinFieldUnderTest->Visibility == Visibility::Collapsed) {
-			Record(L"INFO: host does not advertise Remote Input; fallback prompt verified");
-			return;
-		}
-		if (dialog->IsPrimaryButtonEnabled || pinFieldUnderTest->PasswordRevealMode != PasswordRevealMode::Hidden)
-			throw ref new FailureException("PIN prompt must begin empty and masked");
-		pinFieldUnderTest->Password = L"123";
-		if (dialog->IsPrimaryButtonEnabled) throw ref new FailureException("Short PIN accepted");
-		pinFieldUnderTest->Password = L"12a4";
-		if (dialog->IsPrimaryButtonEnabled) throw ref new FailureException("Non-numeric PIN accepted");
-		pinFieldUnderTest->Password = L"001204";
-		if (!dialog->IsPrimaryButtonEnabled) throw ref new FailureException("Numeric PIN rejected");
-		// Never invoke Send PIN. The fixture stays inside this local control.
-	});
+void AddInputProbe() {
 	Action(L"Connect Remote Input and cancel before sending keys", []() {
 		auto host = safe_cast<AppPage^>(frame->Content)->Host;
 		int inputId = -1;
@@ -373,14 +196,224 @@ void BuildSteps() {
 		if (!inputProbePassed.load()) throw ref new FailureException("Remote Input transport or cancellation failed");
 		return true;
 	} });
-	Action(L"Cancel PIN prompt", []() { CurrentDialog()->Hide(); });
-	steps.push_back({ L"PIN prompt closed and cleared", []() {
-		if (CurrentDialog() != nullptr) return false;
+}
+
+void BuildSteps(bool includeInputProbe) {
+	Page<HostSelectorPage>(L"Hosts ready");
+	steps.push_back({ L"Paired online host ready", []() {
+		for (auto host : GetApplicationState()->SavedHosts) if (host->Connected && host->Paired) return true;
+		return false;
+	} });
+	Action(L"Open Library from picker", BrowseLibrary);
+	Page<AppPage>(L"Library loaded");
+	Check(L"Library clock", CheckClock);
+	steps.push_back({ L"Game list populated", []() { return Named<ItemsControl>("AllGamesList")->Items->Size > 0; } });
+	steps.push_back({ L"Featured game shown", []() {
+		return Named<Grid>("FeaturedRow")->Visibility == Visibility::Visible && Named<Button>("FeaturedTile")->Tag != nullptr;
+	} });
+	steps.push_back({ L"Ambient artwork presented or absent", []() {
+		// Settled once nothing is still decoding: no art, or art faded in
+		auto layers = Named<Grid>("AmbientLayers")->Children;
+		if (layers->Size == 0) return true;
+		for (UIElement^ child : layers) if (child->Opacity > 0) return true;
+		return false;
+	}, true });
+	Check(L"Check home shelf", []() {
+		auto recent = Named<ItemsControl>("RecentTiles");
+		auto featured = Named<Button>("FeaturedTile");
+		if (recent->Items->Size > 6 || Named<TextBlock>("ActionText")->Text->IsEmpty())
+			throw ref new FailureException("Invalid Library home shelf or missing launch action");
+		for (auto item : recent->Items) {
+			if (item == featured->Tag) throw ref new FailureException("Featured game repeated on home shelf");
+		}
+	});
+	Action(L"Enter All games", []() { Invoke("AllGamesButton"); });
+	steps.push_back({ L"All games paging controls shown", []() {
+		return Named<StackPanel>("PagingHints")->Visibility == Visibility::Visible &&
+			Named<StackPanel>("StreamProfile")->Visibility == Visibility::Collapsed;
+	}, true });
+	Action(L"Return to the featured game", []() { Invoke("libraryNavButton"); });
+	steps.push_back({ L"Home stream profile restored", []() {
+		return Named<StackPanel>("StreamProfile")->Visibility == Visibility::Visible &&
+			Named<Button>("FeaturedTile")->FocusState != FocusState::Unfocused;
+	}, true });
+	Action(L"Focus first shelf game", []() {
+		auto recent = Named<ItemsControl>("RecentTiles");
+		if (recent->Items->Size == 0) return;
+		std::vector<Control^> tiles;
+		OrbitInput::CollectFocusable(recent, tiles);
+		if (tiles.empty() || !tiles.front()->Focus(FocusState::Keyboard))
+			throw ref new FailureException("Cannot focus recent game");
+	});
+	steps.push_back({ L"Main action follows shelf focus", []() {
+		auto recent = Named<ItemsControl>("RecentTiles");
+		return recent->Items->Size == 0 || Named<Button>("FeaturedTile")->Tag == recent->Items->GetAt(0);
+	}, true });
+	Check(L"Recent game title and artwork", []() {
+		auto app = safe_cast<AppPage^>(frame->Content)->SelectedApp;
+		if (app == nullptr) throw ref new FailureException("Missing selected game");
+		auto title = Named<TextBlock>("FeaturedTitle");
+		if (title->Visibility == Visibility::Visible && (title->Text->IsEmpty() || title->Text != app->Name))
+			throw ref new FailureException("Featured title does not match the selection");
+		auto cover = dynamic_cast<Windows::UI::Xaml::Media::Imaging::BitmapImage^>(Named<Image>("CoverBackdrop")->Source);
+		if ((app->BackgroundPath == nullptr || app->BackgroundPath->IsEmpty()) &&
+			app->ImagePath != nullptr && app->ImagePath != L"ms-appx:///Assets/gamepad.svg" &&
+			(cover == nullptr || cover->PixelWidth == 0))
+			throw ref new FailureException("Missing decoded cover for a game without wide art");
+	});
+	Action(L"Open Hosts tab", []() { Invoke("hostsNavButton"); });
+	Page<HostSelectorPage>(L"Hosts after Library tab navigation");
+	Action(L"Cleanup unanimated control", []() { OrbitMotion::Stop(ref new Grid()); });
+	Check(L"Missing visual state request", []() {
+		if (VisualStateManager::GoToState(Named<Button>("AddHostCard"), "OrbitMissingState", true))
+			throw ref new FailureException("Missing visual state unexpectedly succeeded");
+	});
+	Action(L"Focus Add PC", []() { Named<Button>("AddHostCard")->Focus(FocusState::Keyboard); });
+	Check(L"Add PC hints", []() {
+		if (Named<TextBlock>("OpenHintText")->Text != L"Add PC"
+			|| Named<StackPanel>("HostOptionsHint")->Visibility != Visibility::Collapsed
+			|| Named<StackPanel>("WakeHint")->Visibility != Visibility::Collapsed)
+			throw ref new FailureException("Picker hints do not match Add PC");
+	});
+	Action(L"Open app settings", []() { Invoke("settingsNavButton"); });
+	Page<MoonlightSettings>(L"App settings loaded");
+	Check(L"App settings clock", CheckClock);
+	Dropdown(L"HostSelector");
+	Section(L"DisplaySectionButton", L"DisplayPanel");
+	Check(L"Display calibration visible", []() {
+		if (Named<Grid>("CalibrationFrame")->Visibility != Visibility::Visible)
+			throw ref new FailureException("Display settings did not show calibration");
+	});
+	Section(L"InputSectionButton", L"InputPanel");
+	Check(L"Input calibration hidden", []() {
+		if (Named<Grid>("CalibrationFrame")->Visibility != Visibility::Collapsed)
+			throw ref new FailureException("Calibration remained over standalone input settings");
+	});
+	Dropdown(L"KeyboardLayoutSelector");
+	Action(L"Return from app settings", []() { Invoke("backButton"); });
+	Page<HostSelectorPage>(L"Hosts after settings unload");
+	Action(L"Open Add host", []() { Invoke("AddHostCard"); });
+	Action(L"Cancel Add host", []() {
+		ContentDialog^ dialog = nullptr;
+		for (auto popup : VisualTreeHelper::GetOpenPopups(Window::Current)) {
+			dialog = FindDialog(popup->Child);
+			if (dialog != nullptr) break;
+		}
+		if (dialog == nullptr) throw ref new FailureException("Add host dialog did not open");
+		dialog->Hide();
+	});
+	Action(L"Show progress dialog", []() {
+		progressToken = ModalDialog::ShowProgressDialogToken("Closing app", "UI lifecycle test");
+	});
+	Action(L"Hide progress dialog", []() { ModalDialog::HideDialogByToken(progressToken); });
+	Menu();
+	Action(L"Reopen Library from picker", BrowseLibrary);
+	Page<AppPage>(L"Library reopened");
+	steps.push_back({ L"Grid repopulated", []() { return Named<ItemsControl>("AllGamesList")->Items->Size > 0; } });
+	Check(L"Browse artwork rapidly", []() {
+		auto list = Named<ItemsControl>("AllGamesList");
+		list->UpdateLayout();
+		std::vector<Control^> tiles;
+		OrbitInput::CollectFocusable(list, tiles);
+		if (tiles.empty()) throw ref new FailureException("No focusable All games tiles");
+		for (size_t i = 0; i < tiles.size() && i < 8; ++i) {
+			if (!tiles[i]->Focus(FocusState::Keyboard))
+				throw ref new FailureException("Cannot focus an All games tile");
+		}
+	});
+	Menu();
+	Action(L"Open host settings", []() { Invoke("settingsNavButton"); });
+	Page<HostSettingsPage>(L"Host settings loaded");
+	Check(L"PC settings clock", CheckClock);
+	Dropdown(L"ResolutionSelector");
+	Dropdown(L"FPSSelector");
+	Dropdown(L"PacketSizeSelector");
+	Dropdown(L"CodecComboBox");
+	Section(L"AudioSectionButton", L"AudioPanel");
+	Dropdown(L"AudioConfigSelector");
+	Dropdown(L"AudioBuffersComboBox");
+	Section(L"OverlaySectionButton", L"OverlayPanel");
+	Section(L"GeneralSectionButton", L"GeneralPanel");
+	Dropdown(L"AutoStartSelector");
+	Action(L"Record settings navigation depth", []() { settingsBackStackDepth = frame->BackStackDepth; });
+	Section(L"GlobalSettingsOption", L"AppSettingsPanel");
+	Page<HostSettingsPage>(L"App settings stay on host settings page");
+	Check(L"Inline app settings groups and focus", []() {
+		if (frame->BackStackDepth != settingsBackStackDepth || Named<TextBlock>("SectionTitle")->Text != L"App settings")
+			throw ref new FailureException("App settings navigated away from the current section");
+		auto settings = Named<AppSettingsControl>("AppSettingsPanel");
+		for (auto name : { L"GeneralPanel", L"DisplayPanel", L"InputPanel" }) {
+			if (safe_cast<FrameworkElement^>(settings->FindName(ref new String(name)))->Visibility != Visibility::Visible)
+				throw ref new FailureException("Inline app settings group is hidden");
+		}
+		for (auto name : { L"HostSelector", L"UiScaleSelector", L"KeyboardLayoutSelector" }) {
+			auto control = safe_cast<Control^>(settings->FindName(ref new String(name)));
+			if (dynamic_cast<Button^>(control->XYFocusLeft) != Named<Button>("GlobalSettingsOption"))
+				throw ref new FailureException("Inline app settings focus does not return to its section");
+		}
+	});
+	Dropdown(L"HostSelector");
+	Dropdown(L"UiScaleSelector");
+	Check(L"Inline display calibration visible", []() {
+		if (Named<Grid>("CalibrationFrame")->Visibility != Visibility::Visible)
+			throw ref new FailureException("Inline display settings did not show calibration");
+	});
+	Dropdown(L"KeyboardLayoutSelector");
+	Check(L"Inline input calibration hidden", []() {
+		if (Named<Grid>("CalibrationFrame")->Visibility != Visibility::Collapsed)
+			throw ref new FailureException("Calibration remained over input settings");
+	});
+	Section(L"VideoSectionButton", L"VideoPanel");
+	Check(L"Inline app settings close as a section", []() {
+		if (Named<AppSettingsControl>("AppSettingsPanel")->Visibility != Visibility::Collapsed)
+			throw ref new FailureException("App settings remained over the video settings");
+	});
+	Action(L"Return to Library", []() { Invoke("backButton"); });
+	Page<AppPage>(L"Library after host settings unload");
+	Action(L"Return to Hosts", []() { frame->GoBack(); });
+	Page<HostSelectorPage>(L"Hosts after Library unload");
+	Action(L"Open local PC PIN prompt", []() {
+		for (auto host : GetApplicationState()->SavedHosts) {
+			if (!host->Connected || !host->Paired) continue;
+			host->OpenSignInOnConnect = true;
+			if (!frame->Navigate(Windows::UI::Xaml::Interop::TypeName(AppPage::typeid), host))
+				throw ref new FailureException("PIN library navigation failed");
+			return;
+		}
+		throw ref new FailureException("No paired PC for PIN prompt");
+	});
+	steps.push_back({ L"Local PIN prompt is visible", []() { return CurrentDialog() != nullptr; } });
+	Check(L"Validate PIN prompt without sending any input", []() {
+		auto dialog = CurrentDialog();
+		auto panel = safe_cast<StackPanel^>(dialog->Content);
+		pinFieldUnderTest = safe_cast<PasswordBox^>(panel->Children->GetAt(1));
+		if (pinFieldUnderTest->Visibility == Visibility::Collapsed) {
+			Record(L"INFO: host does not advertise Remote Input; fallback prompt verified");
+			return;
+		}
+		if (dialog->IsPrimaryButtonEnabled || pinFieldUnderTest->PasswordRevealMode != PasswordRevealMode::Hidden)
+			throw ref new FailureException("PIN prompt must begin empty and masked");
+		pinFieldUnderTest->Password = L"123";
+		if (dialog->IsPrimaryButtonEnabled) throw ref new FailureException("Short PIN accepted");
+		pinFieldUnderTest->Password = L"12a4";
+		if (dialog->IsPrimaryButtonEnabled) throw ref new FailureException("Non-numeric PIN accepted");
+		pinFieldUnderTest->Password = L"001204";
+		if (!dialog->IsPrimaryButtonEnabled) throw ref new FailureException("Numeric PIN rejected");
+		// Never invoke Send PIN. The fixture stays inside this local control.
+	});
+	if (includeInputProbe) AddInputProbe();
+	else Record(L"SKIP: Remote Input connection disabled for UI-only run");
+	Action(L"Cancel PIN prompt", []() {
+		auto dialog = CurrentDialog();
+		if (dialog == nullptr) throw ref new FailureException("PIN prompt disappeared");
+		dialog->Hide();
+	});
+	steps.push_back({ L"PIN prompt closed", []() { return CurrentDialog() == nullptr; } });
+	Check(L"PIN prompt cleared", []() {
 		if (pinFieldUnderTest == nullptr || !pinFieldUnderTest->Password->IsEmpty())
 			throw ref new FailureException("PIN field retained its value after cancel");
 		pinFieldUnderTest = nullptr;
-		return true;
-	} });
+	});
 	Action(L"Leave PIN library", []() { frame->GoBack(); });
 	Page<HostSelectorPage>(L"Hosts after PIN prompt");
 	for (int i = 0; i < 3; ++i) {
@@ -396,6 +429,10 @@ void BuildSteps() {
 }
 }
 
+bool moonlight_xbox_dx::OrbitUiSmokeActive() {
+	return timer != nullptr && timer->IsEnabled;
+}
+
 void moonlight_xbox_dx::RunOrbitUiSmokeTests(String^ arguments) {
 	if (timer != nullptr) return;
 	// Device Portal's Xbox launcher has no documented argument support. Consume
@@ -407,17 +444,19 @@ void moonlight_xbox_dx::RunOrbitUiSmokeTests(String^ arguments) {
 	auto request = CreateFile2(requestPath.c_str(), GENERIC_READ | DELETE, FILE_SHARE_READ | FILE_SHARE_DELETE, OPEN_EXISTING, &requestOptions);
 	const bool requested = request != INVALID_HANDLE_VALUE;
 	if (requested) CloseHandle(request);
-	if (!requested && arguments != L"orbit-ui-smoke") return;
+	const bool includeInputProbe = arguments == L"orbit-ui-smoke-input";
+	if (!requested && arguments != L"orbit-ui-smoke" && !includeInputProbe) return;
 	frame = safe_cast<Frame^>(Window::Current->Content);
 	Record(L"ORBIT UI SMOKE START", true);
-	BuildSteps();
+	BuildSteps(includeInputProbe);
 	timer = ref new DispatcherTimer();
 	TimeSpan interval; interval.Duration = 7000000;
 	timer->Interval = interval;
 	timer->Tick += ref new EventHandler<Object^>([](Object^, Object^) {
 		try {
 			if (currentStep == steps.size()) {
-				Record(L"PASS: all UI lifecycle steps completed");
+				if (failures == 0) Record(L"PASS: all UI lifecycle steps completed");
+				else Record(L"FAIL: UI lifecycle completed with failures: " + std::to_wstring(failures));
 				timer->Stop();
 				return;
 			}
@@ -431,8 +470,20 @@ void moonlight_xbox_dx::RunOrbitUiSmokeTests(String^ arguments) {
 			++currentStep;
 			waits = 0;
 		} catch (Exception^ error) {
-			Record(L"FAIL: " + std::wstring(error->Message->Data()));
-			timer->Stop();
+			if (currentStep == steps.size()) {
+				timer->Stop();
+				return;
+			}
+			++failures;
+			auto& failed = steps[currentStep];
+			Record(L"FAIL: " + failed.name + L" - " + error->Message->Data());
+			if (!failed.independent) {
+				Record(L"ABORT: prerequisite failed");
+				timer->Stop();
+				return;
+			}
+			++currentStep;
+			waits = 0;
 		}
 	});
 	timer->Start();

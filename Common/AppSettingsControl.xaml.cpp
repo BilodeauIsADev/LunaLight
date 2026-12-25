@@ -73,12 +73,18 @@ void AppSettingsControl::HookCards() {
 	Platform::WeakReference weakThis(this);
 	StackPanel^ panels[] = { GeneralPanel, DisplayPanel, InputPanel };
 	for (auto panel : panels) {
+		const bool display = panel == DisplayPanel;
 		for (UIElement^ child : panel->Children) {
 			auto card = dynamic_cast<Border^>(child);
 			if (card == nullptr) continue;
-			card->GotFocus += ref new RoutedEventHandler([weakThis](Platform::Object^ sender, RoutedEventArgs^) {
+			card->GotFocus += ref new RoutedEventHandler([weakThis, display](Platform::Object^ sender, RoutedEventArgs^) {
 				auto page = weakThis.Resolve<AppSettingsControl>();
-				if (page != nullptr) page->HighlightCard(dynamic_cast<Border^>(sender));
+				if (page == nullptr) return;
+				page->HighlightCard(dynamic_cast<Border^>(sender));
+				// A ComboBox can already have its popup open when focus reaches this card.
+				auto calibration = page->m_calibrationFrame.Resolve<FrameworkElement>();
+				if (calibration != nullptr && page->m_section == -1)
+					calibration->Visibility = display ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 			});
 		}
 	}
@@ -88,14 +94,6 @@ void AppSettingsControl::HookCards() {
 		auto page = weakThis.Resolve<AppSettingsControl>();
 		if (page == nullptr || OrbitInput::HasOpenPopup()) return;
 		OrbitInput::RememberSectionRow(e->OriginalSource);
-		auto calibration = page->m_calibrationFrame.Resolve<FrameworkElement>();
-		if (calibration != nullptr && page->m_section == -1) {
-			bool display = false;
-			for (auto node = dynamic_cast<DependencyObject^>(e->OriginalSource); node != nullptr; node = VisualTreeHelper::GetParent(node)) {
-				if (node == page->DisplayPanel) { display = true; break; }
-			}
-			calibration->Visibility = display ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
-		}
 		StackPanel^ panels[] = { page->GeneralPanel, page->DisplayPanel, page->InputPanel };
 		for (auto node = dynamic_cast<DependencyObject^>(e->OriginalSource); node != nullptr; node = VisualTreeHelper::GetParent(node)) {
 			auto parent = VisualTreeHelper::GetParent(node);

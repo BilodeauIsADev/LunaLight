@@ -1248,7 +1248,7 @@ void AppPage::OnSelectedAppChanged(MoonlightApp^ previous) {
 }
 
 void AppPage::OnSelectedAppPropertyChanged(Platform::Object^ sender, Windows::UI::Xaml::Data::PropertyChangedEventArgs^ e) {
-	if (sender != SelectedApp) return;
+	if (dynamic_cast<MoonlightApp^>(sender) != SelectedApp) return;
 	if (e->PropertyName == L"CurrentlyRunning") UpdateFeaturedMetadata();
 	if (!m_artworkLoadTimer->IsEnabled && (e->PropertyName == L"BackgroundPath" || e->PropertyName == L"ImagePath")) UpdateAmbientArt();
 }
@@ -1274,12 +1274,22 @@ void AppPage::LoadAmbientArt(Platform::String^ path) {
 	uint64_t request;
 	if (!m_artworkRequest.Begin(path->Data(), request)) return;
 	ClearPendingArtwork();
+	const bool cover = SelectedApp != nullptr && path == SelectedApp->ImagePath;
 	Platform::WeakReference weakThis(this);
 	try {
 		auto address = OrbitArtworkUri(path->Data(), Windows::Storage::ApplicationData::Current->LocalFolder->Path->Data());
 		auto source = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage();
-		// Keep wide art sharp on the TV without decoding full-size box art.
-		source->DecodePixelWidth = SelectedApp != nullptr && path == SelectedApp->BackgroundPath ? 1920 : 960;
+		auto uri = ref new Windows::Foundation::Uri(ref new Platform::String(address.c_str()));
+		// Keep the cover in a persistent Image, outside the rotating wide-art layers.
+		if (cover) {
+			source->DecodePixelWidth = 960;
+			source->UriSource = uri;
+			CoverBackdrop->Source = source;
+			for (auto child : AmbientLayers->Children) OrbitMotion::Stop(child);
+			AmbientLayers->Children->Clear();
+			return;
+		}
+		source->DecodePixelWidth = 1920;
 		source->ImageOpened += ref new RoutedEventHandler([weakThis, request](Platform::Object^ sender, RoutedEventArgs^) {
 			auto page = weakThis.Resolve<AppPage>();
 			if (page != nullptr) page->PresentAmbientArt(safe_cast<Windows::UI::Xaml::Media::ImageSource^>(sender), request);
@@ -1297,9 +1307,10 @@ void AppPage::LoadAmbientArt(Platform::String^ path) {
 		m_pendingArtwork = image;
 		// Decode into an invisible, live Image before fading it in
 		AmbientLayers->Children->Append(image);
-		source->UriSource = ref new Windows::Foundation::Uri(ref new Platform::String(address.c_str()));
+		source->UriSource = uri;
 	} catch (Platform::Exception^) {
-		AmbientArtFailed(request);
+		if (cover) ClearAmbientArt();
+		else AmbientArtFailed(request);
 	}
 }
 
@@ -1311,6 +1322,7 @@ void AppPage::PresentAmbientArt(Windows::UI::Xaml::Media::ImageSource^ source, u
 	ClearPendingArtwork();
 	image->Opacity = 1;
 	OrbitMotion::FadeArtwork(AmbientLayers, image);
+	CoverBackdrop->Source = nullptr;
 }
 
 void AppPage::ClearPendingArtwork() {
@@ -1323,11 +1335,14 @@ void AppPage::ClearPendingArtwork() {
 void AppPage::AmbientArtFailed(uint64_t request) {
 	if (!m_heroActive || !m_artworkRequest.IsCurrent(request)) return;
 	ClearAmbientArt();
+	if (SelectedApp != nullptr && !IsPlaceholderArt(SelectedApp->ImagePath))
+		LoadAmbientArt(SelectedApp->ImagePath);
 }
 
 void AppPage::ClearAmbientArt() {
 	m_artworkRequest.Invalidate();
 	ClearPendingArtwork();
+	CoverBackdrop->Source = nullptr;
 	for (auto child : AmbientLayers->Children) OrbitMotion::Stop(child);
 	AmbientLayers->Children->Clear();
 }

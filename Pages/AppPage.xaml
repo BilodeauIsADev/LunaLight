@@ -67,6 +67,16 @@
                     <RowDefinition Height="76*" />
                     <RowDefinition Height="24*" />
                 </Grid.RowDefinitions>
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,1" EndPoint="1,0">
+                            <GradientStop Color="#FF101820" Offset="0" />
+                            <GradientStop Color="#FF203849" Offset="0.56" />
+                            <GradientStop Color="#FF36575A" Offset="1" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Image x:Name="CoverBackdrop" Stretch="UniformToFill" Opacity="0.68" />
                 <Grid x:Name="AmbientLayers" />
                 <Rectangle Fill="{StaticResource OrbitHeroLeftFadeBrush}" />
                 <Rectangle Grid.RowSpan="2">
@@ -98,9 +108,9 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <StackPanel Margin="2,62,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <Grid Height="84" MaxWidth="355" HorizontalAlignment="Left">
-                                <TextBlock Text="{x:Bind SelectedApp.Name, Mode=OneWay}" Visibility="{x:Bind SelectedApp.LogoPath, Mode=OneWay, Converter={StaticResource VisibleWhenEmpty}}"
-                                           FontSize="34" FontWeight="SemiBold" LineHeight="38" TextWrapping="WrapWholeWords" MaxLines="2"
+                            <Grid Height="84" Width="470" HorizontalAlignment="Left">
+                                <TextBlock x:Name="FeaturedTitle" Text="{x:Bind SelectedApp.Name, Mode=OneWay}" Visibility="{x:Bind SelectedApp.LogoPath, Mode=OneWay, Converter={StaticResource VisibleWhenEmpty}}"
+                                           FontSize="30" FontWeight="SemiBold" LineHeight="39" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" MaxLines="2"
                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{StaticResource OrbitTextBrush}" />
                                 <Image Source="{x:Bind SelectedApp.LogoPath, Mode=OneWay, Converter={StaticResource LogoArtConverter}}"
                                        Stretch="Uniform" MaxWidth="300" HorizontalAlignment="Left" />
