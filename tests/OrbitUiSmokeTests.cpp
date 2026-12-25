@@ -198,6 +198,22 @@ void AddInputProbe() {
 	} });
 }
 
+void CheckPickerLayout() {
+	auto list = Named<GridView>("HostsGrid");
+	auto first = dynamic_cast<GridViewItem^>(list->ContainerFromIndex(0));
+	if (first == nullptr || first->FocusState == FocusState::Unfocused)
+		throw ref new FailureException("First PC did not receive focus");
+	auto root = Named<Grid>("ScaledRoot");
+	auto addButton = Named<Button>("AddHostCard");
+	auto listOrigin = list->TransformToVisual(root)->TransformPoint(Point(0, 0));
+	auto addOrigin = addButton->TransformToVisual(root)->TransformPoint(Point(0, 0));
+	const double gap = addOrigin.X - listOrigin.X - list->ActualWidth;
+	const double offset = addOrigin.Y - listOrigin.Y;
+	if (listOrigin.X < 0 || addOrigin.X + addButton->ActualWidth > root->ActualWidth ||
+		gap < -1 || offset < -1 || offset > 1)
+		throw ref new FailureException("PC list and Add PC must fit side by side in one row");
+}
+
 void BuildSteps(bool includeInputProbe) {
 	Page<HostSelectorPage>(L"Hosts ready");
 	steps.push_back({ L"Paired online host ready", []() {
@@ -208,19 +224,7 @@ void BuildSteps(bool includeInputProbe) {
 		auto image = dynamic_cast<Windows::UI::Xaml::Media::Imaging::BitmapImage^>(Named<Image>("OrbitHorizon")->Source);
 		return image != nullptr && image->PixelWidth > 0 && image->PixelHeight > 0;
 	}, true });
-	Check(L"Picker initial focus and layout", []() {
-		auto list = Named<GridView>("HostsGrid");
-		auto first = dynamic_cast<GridViewItem^>(list->ContainerFromIndex(0));
-		if (first == nullptr || first->FocusState == FocusState::Unfocused)
-			throw ref new FailureException("First PC did not receive focus");
-		auto root = Named<Grid>("ScaledRoot");
-		auto add = Named<Button>("AddHostCard");
-		auto start = list->TransformToVisual(root)->TransformPoint(Point(0, 0));
-		auto end = add->TransformToVisual(root)->TransformPoint(Point(0, 0));
-		if (start.X < 0 || end.X + add->ActualWidth > root->ActualWidth ||
-			end.X < start.X + list->ActualWidth - 1 || end.Y < start.Y - 1 || end.Y > start.Y + 1)
-			throw ref new FailureException("PC list and Add PC must fit side by side in one row");
-	});
+	Check(L"Picker initial focus and layout", CheckPickerLayout);
 	Action(L"Open Library from picker", BrowseLibrary);
 	Page<AppPage>(L"Library loaded");
 	Check(L"Library clock", CheckClock);
