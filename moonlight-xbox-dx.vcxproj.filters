@@ -614,6 +614,9 @@
     <Image Include="Assets\LunalightMark.png">
       <Filter>Assets</Filter>
     </Image>
+    <Image Include="Assets\OrbitHorizon.png">
+      <Filter>Assets</Filter>
+    </Image>
     <Image Include="Assets\SmallTile.scale-100.png">
       <Filter>Assets</Filter>
     </Image>

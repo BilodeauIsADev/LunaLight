@@ -10,9 +10,22 @@
     mc:Ignorable="d"
     Background="{StaticResource OrbitBackgroundBrush}"
     XYFocusKeyboardNavigation="Disabled"
-    PreviewKeyDown="Page_PreviewKeyDown" KeyDown="Page_KeyDown" LayoutUpdated="Page_LayoutUpdated" Loaded="Page_Loaded" Unloaded="Page_Unloaded" GotFocus="Page_GotFocus"
+    PreviewKeyDown="Page_PreviewKeyDown" KeyDown="Page_KeyDown" LayoutUpdated="Page_LayoutUpdated" GotFocus="Page_GotFocus"
     PointerPressed="Page_PointerPressed"
     >
+    <Page.Resources>
+        <Style x:Key="PickerHint" TargetType="TextBlock" BasedOn="{StaticResource OrbitHintTextStyle}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="PickerKey" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="#FF0A0D11" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Page.Resources>
     <FlyoutBase.AttachedFlyout>
         <MenuFlyout AreOpenCloseAnimationsEnabled="False" MenuFlyoutPresenterStyle="{StaticResource OrbitMenuFlyoutPresenterStyle}" x:Name="ActionsFlyout" AllowFocusOnInteraction="false" Placement="TopEdgeAlignedRight">
             <MenuFlyoutItem x:Name="hostSettingsButton" Click="hostSettingsButton_Click" Text="Host Settings" AllowFocusOnInteraction="false" FocusVisualSecondaryThickness="0.5" >
@@ -46,34 +59,8 @@
         </MenuFlyout>
     </FlyoutBase.AttachedFlyout>
     <Grid local:OrbitMotion.Kind="Page">
-        <!-- Ambient background, Selene style: a soft spotlight from the top left and
-             specks of blue light drifting on slow loops (HostSelectorPage::StartAmbient).
-             Outside the Viewbox so it always fills the screen. -->
-        <Grid x:Name="AmbientLayer" IsHitTestVisible="False">
-            <Rectangle>
-                <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                        <GradientStop Color="#FF0B1430" Offset="0" />
-                        <GradientStop Color="#FF070B1C" Offset="0.55" />
-                        <GradientStop Color="#FF05070F" Offset="1" />
-                    </LinearGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
-            <!-- A Canvas never clips its children, so the oversized spotlight can drift -->
-            <Canvas>
-                <Ellipse x:Name="AmbientSpot" Width="1000" Height="820" Canvas.Left="-330" Canvas.Top="-470">
-                    <Ellipse.Fill>
-                        <muxm:RadialGradientBrush>
-                            <GradientStop Color="#6B7896DC" Offset="0" />
-                            <GradientStop Color="#1F28407A" Offset="0.55" />
-                            <GradientStop Color="#00283C78" Offset="1" />
-                        </muxm:RadialGradientBrush>
-                    </Ellipse.Fill>
-                </Ellipse>
-            </Canvas>
-            <!-- Specks, filled in from code -->
-            <Canvas x:Name="AmbientParticles" />
-        </Grid>
+        <!-- Keep the horizon fixed to the full screen at every menu scale. -->
+        <Image x:Name="OrbitHorizon" Source="ms-appx:///Assets/OrbitHorizon.png" Stretch="UniformToFill" IsHitTestVisible="False" />
 
         <!-- Interface size: AttachUiScale sizes the content, the Viewbox scales it to fit -->
         <Viewbox Stretch="Fill">
@@ -84,13 +71,13 @@
             </Grid.RowDefinitions>
 
             <!-- "Which PC?": the saved PCs as round tiles, then Add -->
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="32,0,32,24">
-                <TextBlock Text="Which PC?" FontSize="24" FontWeight="SemiLight" HorizontalAlignment="Center" Foreground="{StaticResource OrbitTextBrush}" Margin="0,0,0,22" />
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="32,8,32,0">
+                <TextBlock Text="Which PC?" FontSize="33" FontWeight="SemiBold" CharacterSpacing="-25" HorizontalAlignment="Center" Foreground="{StaticResource OrbitTextBrush}" Margin="0,0,0,22" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <!-- Capped so a long list scrolls instead of pushing Add off screen -->
                     <GridView IsRightTapEnabled="True" RightTapped="HostsGrid_RightTapped" x:Name="HostsGrid" ItemsSource="{x:Bind State.SavedHosts}"
                               IsItemClickEnabled="True" ItemClick="GridView_ItemClick" GotFocus="HostsGrid_GotFocus" TabIndex="1" SelectionMode="None"
-                              MaxWidth="780" Padding="12,12,0,8"
+                              MaxWidth="656" Padding="0"
                               ItemContainerStyle="{StaticResource OrbitHostItemStyle}"
                               ScrollViewer.HorizontalScrollMode="Enabled" ScrollViewer.HorizontalScrollBarVisibility="Hidden"
                               ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
@@ -101,11 +88,25 @@
                         </GridView.ItemsPanel>
                         <GridView.ItemTemplate>
                             <DataTemplate x:DataType="local:MoonlightHost" x:DefaultBindMode="OneWay">
-                                <StackPanel Width="108" AutomationProperties.Name="{x:Bind ComputerName}">
-                                    <Grid Width="84" Height="84" HorizontalAlignment="Center">
-                                        <!-- The PC's own accent colour, or the running game's artwork -->
+                                <StackPanel Width="136" AutomationProperties.Name="{x:Bind ComputerName}">
+                                    <Grid Width="112" Height="112" HorizontalAlignment="Center">
+                                        <!-- A little of the host accent shows through the blue glass. -->
                                         <Ellipse Fill="{x:Bind CardBackground}" />
-                                        <FontIcon Glyph="&#xE7F4;" FontSize="30" Foreground="#E6FFFFFF" />
+                                        <Ellipse Stroke="#55FFFFFF" StrokeThickness="0.8">
+                                            <Ellipse.Fill>
+                                                <muxm:RadialGradientBrush Center="0.28,0.08" GradientOrigin="0.28,0.08" RadiusX="1" RadiusY="1">
+                                                    <GradientStop Color="#FF92AEF4" Offset="0" />
+                                                    <GradientStop Color="#D35A7FE6" Offset="0.39" />
+                                                    <GradientStop Color="#D53C5CC3" Offset="0.68" />
+                                                    <GradientStop Color="#EF263F98" Offset="1" />
+                                                </muxm:RadialGradientBrush>
+                                            </Ellipse.Fill>
+                                        </Ellipse>
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Border Width="44" Height="31" BorderBrush="White" BorderThickness="2.5" CornerRadius="4" />
+                                            <Rectangle Width="2.5" Height="5" Fill="White" />
+                                            <Rectangle Width="20" Height="2.5" Fill="White" RadiusX="1" RadiusY="1" />
+                                        </StackPanel>
                                         <Ellipse Visibility="{x:Bind PlayingArtworkVisibility}">
                                             <Ellipse.Fill>
                                                 <ImageBrush ImageSource="{x:Bind PlayingImage}" Stretch="UniformToFill" />
@@ -131,24 +132,24 @@
                                             <FontIcon Glyph="&#xE72E;" FontSize="9" Foreground="#FF0B0F1C" />
                                         </Border>
                                     </Grid>
-                                    <TextBlock Text="{x:Bind ComputerName}" FontSize="13" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="108" Margin="0,10,0,0" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{x:Bind ComputerName}" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="136" Margin="0,18,0,0" TextTrimming="CharacterEllipsis" />
                                     <!-- No Spacing here: it would still apply around the hidden items -->
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
-                                        <Grid Width="5" Height="5" Margin="0,0,5,0" VerticalAlignment="Center">
-                                            <Ellipse Fill="{StaticResource OrbitRunningBrush}" Visibility="{x:Bind Connected}" />
+                                        <Grid Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center">
+                                            <Ellipse Fill="#FF65EA99" Visibility="{x:Bind Connected}" />
                                             <Ellipse Fill="#FF888888" Visibility="{x:Bind NotConnected}" />
                                         </Grid>
-                                        <TextBlock FontSize="10" MaxWidth="98" Foreground="{StaticResource OrbitTextTertiaryBrush}" Text="{x:Bind PlayingText}" Visibility="{x:Bind PlayingVisibility}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock FontSize="10" MaxWidth="98" Foreground="{StaticResource OrbitTextTertiaryBrush}" Text="{x:Bind CardStatusText}" Visibility="{x:Bind StatusVisibility}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock FontSize="14" MaxWidth="123" Foreground="#FFCDD5E4" Text="{x:Bind PlayingText}" Visibility="{x:Bind PlayingVisibility}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock FontSize="14" MaxWidth="123" Foreground="#FFCDD5E4" Text="{x:Bind CardStatusText}" TextWrapping="WrapWholeWords" TextAlignment="Center" MaxLines="2" Visibility="{x:Bind StatusVisibility}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <TextBlock FontSize="10" HorizontalAlignment="Center" Foreground="{StaticResource OrbitWarningBrush}" Text="Not paired" Visibility="{x:Bind NotPaired}" />
+                                    <TextBlock FontSize="14" HorizontalAlignment="Center" Foreground="{StaticResource OrbitWarningBrush}" Text="Not paired" Visibility="{x:Bind NotPaired}" />
                                 </StackPanel>
                             </DataTemplate>
                         </GridView.ItemTemplate>
                     </GridView>
 
                     <!-- Add, as the last tile in the row -->
-                    <Button x:Name="AddHostCard" Style="{StaticResource OrbitHostAddButtonStyle}" VerticalAlignment="Top" Margin="0,12,0,0" Click="NewHostButton_Click"
+                    <Button x:Name="AddHostCard" Style="{StaticResource OrbitHostAddButtonStyle}" VerticalAlignment="Top" Click="NewHostButton_Click"
                             AutomationProperties.Name="Add a PC" TabIndex="2" />
                 </StackPanel>
 
@@ -169,29 +170,35 @@
 
             <!-- Controller hints: PC options on the left, select on the right.
                  Margins rather than Spacing so hidden hints leave no gap. -->
-            <Grid Grid.Row="1" Margin="32,0,32,16">
+            <Grid Grid.Row="1" Margin="46,0,46,29">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                    <StackPanel x:Name="HostOptionsHint" Orientation="Horizontal" Spacing="5" Margin="0,0,18,0" Visibility="Collapsed">
-                        <ContentControl Style="{StaticResource OrbitKeyYStyle}" />
-                        <TextBlock Style="{StaticResource OrbitHintTextStyle}" Text="PC options" />
+                    <StackPanel x:Name="HostOptionsHint" Orientation="Horizontal" Spacing="7" Margin="0,0,18,0" Visibility="Collapsed">
+                        <Border Width="22" Height="22" CornerRadius="11" Background="#FFFFDB59" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource PickerKey}" Text="Y" />
+                        </Border>
+                        <TextBlock Style="{StaticResource PickerHint}" Text="PC options" />
                     </StackPanel>
                     <!-- Only while the focused PC is offline -->
-                    <StackPanel x:Name="WakeHint" Orientation="Horizontal" Spacing="5" Margin="0,0,18,0" Visibility="Collapsed">
-                        <ContentControl Style="{StaticResource OrbitKeyXStyle}" />
-                        <TextBlock Style="{StaticResource OrbitHintTextStyle}" Text="Wake" />
+                    <StackPanel x:Name="WakeHint" Orientation="Horizontal" Spacing="7" Margin="0,0,18,0" Visibility="Collapsed">
+                        <Border Width="22" Height="22" CornerRadius="11" Background="#FF71BDFF" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource PickerKey}" Text="X" />
+                        </Border>
+                        <TextBlock Style="{StaticResource PickerHint}" Text="Wake" />
                     </StackPanel>
                     <!-- No top bar here: Menu opens Settings, and the hint can be clicked -->
                     <Button x:Name="settingsNavButton" Style="{StaticResource OrbitHintButtonStyle}" Click="SettingsButton_Click" AutomationProperties.Name="Settings">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <ContentControl Style="{StaticResource OrbitKeyMenuStyle}" />
-                            <TextBlock Style="{StaticResource OrbitHintTextStyle}" Text="Settings" />
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <ContentControl Style="{StaticResource OrbitKeyMenuStyle}" FontSize="22" Height="22" MinWidth="22" />
+                            <TextBlock Style="{StaticResource PickerHint}" Text="Settings" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="5">
-                    <ContentControl Style="{StaticResource OrbitKeyAStyle}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="7">
+                    <Border Width="22" Height="22" CornerRadius="11" Background="#FF84E565" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource PickerKey}" Text="A" />
+                    </Border>
                     <!-- What A does on the focused PC; set by UpdateHints -->
-                    <TextBlock x:Name="OpenHintText" Style="{StaticResource OrbitHintTextStyle}" Text="Select" />
+                    <TextBlock x:Name="OpenHintText" Style="{StaticResource PickerHint}" Text="Select" />
                 </StackPanel>
             </Grid>
         </Grid>

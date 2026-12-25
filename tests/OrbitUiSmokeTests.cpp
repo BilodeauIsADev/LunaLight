@@ -204,6 +204,23 @@ void BuildSteps(bool includeInputProbe) {
 		for (auto host : GetApplicationState()->SavedHosts) if (host->Connected && host->Paired) return true;
 		return false;
 	} });
+	steps.push_back({ L"Orbit horizon decoded", []() {
+		auto image = dynamic_cast<Windows::UI::Xaml::Media::Imaging::BitmapImage^>(Named<Image>("OrbitHorizon")->Source);
+		return image != nullptr && image->PixelWidth > 0 && image->PixelHeight > 0;
+	}, true });
+	Check(L"Picker initial focus and layout", []() {
+		auto list = Named<GridView>("HostsGrid");
+		auto first = dynamic_cast<GridViewItem^>(list->ContainerFromIndex(0));
+		if (first == nullptr || first->FocusState == FocusState::Unfocused)
+			throw ref new FailureException("First PC did not receive focus");
+		auto root = Named<Grid>("ScaledRoot");
+		auto add = Named<Button>("AddHostCard");
+		auto start = list->TransformToVisual(root)->TransformPoint(Point(0, 0));
+		auto end = add->TransformToVisual(root)->TransformPoint(Point(0, 0));
+		if (start.X < 0 || end.X + add->ActualWidth > root->ActualWidth ||
+			end.X < start.X + list->ActualWidth - 1 || end.Y < start.Y - 1 || end.Y > start.Y + 1)
+			throw ref new FailureException("PC list and Add PC must fit side by side in one row");
+	});
 	Action(L"Open Library from picker", BrowseLibrary);
 	Page<AppPage>(L"Library loaded");
 	Check(L"Library clock", CheckClock);
