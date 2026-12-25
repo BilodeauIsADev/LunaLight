@@ -11,9 +11,14 @@
     Background="{StaticResource OrbitBackgroundBrush}"
     XYFocusKeyboardNavigation="Disabled"
     PreviewKeyDown="Page_PreviewKeyDown" KeyDown="Page_KeyDown" LayoutUpdated="Page_LayoutUpdated" GotFocus="Page_GotFocus"
-    PointerPressed="Page_PointerPressed"
+    PointerPressed="Page_PointerPressed" Loaded="Page_Loaded" Unloaded="Page_Unloaded"
     >
     <Page.Resources>
+        <muxm:RadialGradientBrush x:Key="AtmosphereBrush">
+            <GradientStop Color="#B4CDE9FF" Offset="0" />
+            <GradientStop Color="#80559CFF" Offset="0.32" />
+            <GradientStop Color="#00356BEF" Offset="1" />
+        </muxm:RadialGradientBrush>
         <Style x:Key="PickerHint" TargetType="TextBlock" BasedOn="{StaticResource OrbitHintTextStyle}">
             <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -59,8 +64,21 @@
         </MenuFlyout>
     </FlyoutBase.AttachedFlyout>
     <Grid local:OrbitMotion.Kind="Page">
-        <!-- Keep the horizon fixed to the full screen at every menu scale. -->
-        <Image x:Name="OrbitHorizon" Source="ms-appx:///Assets/OrbitHorizon.png" Stretch="UniformToFill" IsHitTestVisible="False" />
+        <!-- Use the artwork's coordinate space so the lights follow the rim at any menu scale. -->
+        <Viewbox Stretch="UniformToFill" IsHitTestVisible="False">
+            <Grid Width="1600" Height="900">
+                <Image x:Name="OrbitHorizon" Source="ms-appx:///Assets/OrbitHorizon.png" />
+                <Canvas x:Name="RimGlow" Opacity="0">
+                    <Ellipse Width="590" Height="96" Canvas.Left="65" Canvas.Top="677" Fill="{StaticResource AtmosphereBrush}" RenderTransformOrigin="0.5,0.5">
+                        <Ellipse.RenderTransform><RotateTransform Angle="-11.3" /></Ellipse.RenderTransform>
+                    </Ellipse>
+                    <Ellipse Width="720" Height="118" Canvas.Left="810" Canvas.Top="653" Fill="{StaticResource AtmosphereBrush}" RenderTransformOrigin="0.5,0.5">
+                        <Ellipse.RenderTransform><RotateTransform Angle="9.5" /></Ellipse.RenderTransform>
+                    </Ellipse>
+                </Canvas>
+                <Canvas x:Name="AmbientParticles" />
+            </Grid>
+        </Viewbox>
 
         <!-- Interface size: AttachUiScale sizes the content, the Viewbox scales it to fit -->
         <Viewbox Stretch="Fill">
